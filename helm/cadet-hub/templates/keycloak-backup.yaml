@@ -68,6 +68,9 @@ spec:
                 - -ec
                 - |
                   file="/backup/keycloak-$(date +%Y-%m-%d_%H%M).dump"
+                  trap 'rm -f "${file}.part"' EXIT
+                  # The database may be restarting (e.g. right after an upgrade)
+                  for i in $(seq 24); do pg_isready -q && break; echo "Waiting for the database ..."; sleep 5; done
                   pg_dump --format=custom --file="${file}.part"
                   mv "${file}.part" "${file}"
                   echo "Written ${file}"
