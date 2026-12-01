@@ -68,6 +68,10 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        # The hub image's user is named (jovyan), not numbered; Kubernetes needs the number to
+        # check runAsNonRoot (otherwise CreateContainerConfigError)
+        runAsUser: 1000
+        runAsGroup: 1000
       containers:
         - name: invite
           # The hub image: it has JupyterHub's service library and tornado
