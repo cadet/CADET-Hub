@@ -70,16 +70,29 @@ jupyterhub:
 - **Secrets:** the client secret, the database password and the temporary Keycloak administrator's password are generated once, in the Secret `cadet-hub-keycloak`. The Secret is kept on `helm uninstall`.
 - **Usernames:** must be the same as on the old hub (e.g. `h.lanzrath`), so that home folders can be migrated by name.
 
-Apache, in the virtual host, **before** the rules for `/`:
+Apache, in the HTTPS virtual host (`*:443`):
 
 ```apache
-ProxyPass        /auth http://<node>:30083/auth
-ProxyPassReverse /auth http://<node>:30083/auth
+RequestHeader set X-Forwarded-Proto "https"   # without it, Keycloak answers "HTTPS required"
+
+<Location "/">
+    ProxyPreserveHost on
+    ProxyPass http://<node>:30082/
+    ProxyPassReverse http://<node>:30082/
+</Location>
+# Must come after <Location "/">: ProxyPass in <Location> blocks beats ProxyPass outside them,
+# and of two matching <Location> blocks the later one wins.
+<Location "/auth">
+    ProxyPass http://<node>:30083/auth
+    ProxyPassReverse http://<node>:30083/auth
+</Location>
 # Admin console and master realm only from the institute network
 <LocationMatch "^/auth/(admin|realms/master)">
     Require ip 134.94.0.0/16
 </LocationMatch>
 ```
+
+The admin console is at `<publicUrl>/auth/admin`.
 
 First steps after the install:
 
@@ -87,7 +100,7 @@ First steps after the install:
    ```bash
    kubectl get secret cadet-hub-keycloak -o jsonpath='{.data.admin-password}' | base64 -d; echo
    ```
-2. Log in at `<publicUrl>/auth/admin` as `admin`.
+2. Log in at `<publicUrl>/auth/admin` as `admin` (from the institute network).
 3. In the `master` realm, create a personal administrator with two-factor authentication, then delete the temporary `admin`.
 4. In the realm `cadet-hub`, add users:
    - *Users → Create user*: set the username and e-mail, and join the groups.
