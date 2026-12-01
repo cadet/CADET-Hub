@@ -1,0 +1,26 @@
+{{- include "cadet-hub.validate" . -}}
+# CADET-Hub configuration, mounted into the hub at /usr/local/etc/jupyterhub/jupyterhub_config.d.
+# The name is fixed because the jupyterhub subchart's values cannot refer to the release name;
+# install one release per namespace. After a change, restart the hub:
+#   kubectl rollout restart deployment/hub
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cadet-hub-config
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+data:
+  cadet_hub_config.py: |
+{{ .Files.Get "files/cadet_hub_config.py" | indent 4 }}
+  cadet-hub.yaml: |
+{{ omit .Values.cadetHub "projects" "projectsYaml" | toYaml | indent 4 }}
+  projects.yaml: |
+{{- if .Values.cadetHub.projectsYaml }}
+{{ .Values.cadetHub.projectsYaml | indent 4 }}
+{{- else }}
+{{ dict "projects" .Values.cadetHub.projects | toYaml | indent 4 }}
+{{- end }}

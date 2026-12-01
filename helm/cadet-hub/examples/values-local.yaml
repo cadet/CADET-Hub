@@ -1,0 +1,49 @@
+# Local test cluster (k3d), see helm/cadet-hub/README.md. Not for servers that others can reach:
+# every listed user logs in with the same password.
+cadetHub:
+  projects:
+    admin:
+      members: [admin]
+    cadet:
+      members: [alice]
+    workshop_test_users:
+      members: [participant]
+      workshop:
+        repository: https://github.com/cadet/CADET-Workshop
+        branch: teaching
+        folder: CADET-Workshop-teaching
+        mem_limit: 2G
+        cpu_limit: 1
+  profiles:
+    - slug: standard
+      displayName: Standard (1 CPU, 2 GB)
+      default: true
+      groups: []
+      cpu: {guarantee: 0.1, limit: 1}
+      memory: {guarantee: 512M, limit: 2G}
+    - slug: optimization
+      displayName: Optimization (2 CPU, 4 GB)
+      groups: [admin, cadet]
+      cpu: {guarantee: 0.5, limit: 2}
+      memory: {guarantee: 1G, limit: 4G}
+
+jupyterhub:
+  hub:
+    config:
+      JupyterHub:
+        authenticator_class: dummy
+      DummyAuthenticator:
+        password: local-test-only
+  singleuser:
+    image:
+      # Imported into k3d with `k3d image import jupyterlab_img -c cadet-hub`
+      name: jupyterlab_img
+      tag: latest
+      pullPolicy: IfNotPresent
+    storage:
+      capacity: 2Gi
+  prePuller:
+    hook:
+      enabled: false
+    continuous:
+      enabled: false

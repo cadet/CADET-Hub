@@ -1,0 +1,19 @@
+apiVersion: v2
+name: cadet-hub
+description: >
+  CADET-Hub: JupyterHub for process modeling with CADET, on Kubernetes. Wraps the Zero to
+  JupyterHub chart and adds the CADET-Hub configuration (groups, workshops, server sizes per group).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/cadet/CADET-Hub
+sources:
+  - https://github.com/cadet/CADET-Hub
+license: GPL-3.0-or-later
+dependencies:
+  # Zero to JupyterHub. Check for newer versions with
+  # `helm search repo jupyterhub/jupyterhub --versions` and update together with the config below.
+  - name: jupyterhub
+    version: 4.2.0
+    repository: https://hub.jupyter.org/helm-chart/
+  # Phase 2: Keycloak (codecentric keycloakx or the Keycloak operator), see the project plan.

@@ -3,6 +3,9 @@ IBG-1's JupyterHub is a multi-user Hub that spawns and manages JupyterLab instan
 IBG-1's JupyterHub is currently deployed on machine `IBT012`.
 It can be accessed via `jupyter.cadet-web.de` and `ibt012.ibt.kfa-juelich.de:8082` (from within the FZJ network)
 
+## Kubernetes (in development)
+A Helm chart for running CADET-Hub on Kubernetes, with server sizes per group and later login through Keycloak and several nodes, is being developed in [helm/cadet-hub](helm/cadet-hub/README.md). Until it replaces it, the Docker Compose setup described below is the production setup.
+
 ## Prerequisites for setup
 JupyterHub and the JupyterLab instances that it spawns are deployed as Docker applications.
 The ability to perform `docker-compose` and access to the `docker` group are prerequisites to deploying JupyterHub.

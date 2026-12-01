@@ -1,0 +1,15 @@
+# Installs CADET-Hub and, later, the platform layer it needs, in order: `helmfile apply`.
+# Site-specific values (hostnames, members, node labels) go into a file outside this repository,
+# given with `helmfile apply --state-values-file <file>` or listed under `values` below.
+#
+# Platform layer (installed once per cluster, not removed with CADET-Hub), to be added:
+#   Phase 2: cert-manager (TLS certificates from Let's Encrypt)
+#   Phase 3: shared storage (nfs-subdir-external-provisioner or Longhorn), Kueue (job queue)
+
+releases:
+  - name: cadet-hub
+    namespace: cadet-hub
+    createNamespace: true
+    chart: ./helm/cadet-hub
+    values:
+      - /path/to/site-values.yaml   # replace

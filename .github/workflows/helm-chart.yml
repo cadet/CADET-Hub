@@ -1,0 +1,27 @@
+name: Helm chart
+
+on:
+  pull_request:
+    paths: ["helm/**", ".github/workflows/helm-chart.yml"]
+  push:
+    branches: [main]
+    paths: ["helm/**", ".github/workflows/helm-chart.yml"]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Lint and render with the local test values
+        run: |
+          helm dependency update helm/cadet-hub
+          helm lint helm/cadet-hub -f helm/cadet-hub/examples/values-local.yaml
+          helm template cadet-hub helm/cadet-hub -f helm/cadet-hub/examples/values-local.yaml > /dev/null
+      - name: Refuse to render without a login method
+        run: |
+          if helm template cadet-hub helm/cadet-hub > /dev/null 2>&1; then
+            echo "The chart rendered without authenticator_class"; exit 1
+          fi

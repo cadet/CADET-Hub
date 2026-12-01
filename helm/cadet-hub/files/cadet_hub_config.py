@@ -1,0 +1,192 @@
+"""CADET-Hub settings on Kubernetes.
+
+Loaded by the Zero to JupyterHub chart's jupyterhub_config.py from
+/usr/local/etc/jupyterhub/jupyterhub_config.d. That file executes this one in its own namespace:
+`c` is the JupyterHub config object, and `get_config` there is the chart's values helper, not
+traitlets'. Names defined here end up in that namespace, hence the `cadet_` prefixes.
+
+Reads, from the same folder (templates/configmap.yaml):
+- cadet-hub.yaml: the chart's `cadetHub` values (profiles, groupMembersFromProjects)
+- projects.yaml: groups, admins and workshops, as in jupyterhub_data/projects.yaml of the Docker
+  Compose setup
+"""
+
+from pathlib import Path as _CadetPath
+
+import yaml as _cadet_yaml
+
+c = globals()["c"]  # defined by the chart's jupyterhub_config.py
+
+_CADET_DIR = _CadetPath("/usr/local/etc/jupyterhub/jupyterhub_config.d")
+cadet_settings = _cadet_yaml.safe_load((_CADET_DIR / "cadet-hub.yaml").read_text()) or {}
+cadet_projects = (_cadet_yaml.safe_load((_CADET_DIR / "projects.yaml").read_text()) or {}).get(
+    "projects"
+) or {}
+
+## Groups, admins, collaboration accounts
+
+c.JupyterHub.load_groups = {"collaborative": []}
+c.Authenticator.admin_users.update((cadet_projects.get("admin") or {}).get("members") or [])
+
+# Workshop settings per group (optional `workshop` entry of a project)
+cadet_workshops = {}
+for cadet_project_name, cadet_project in cadet_projects.items():
+    cadet_members = cadet_project.get("members") or []
+    if "workshop" in cadet_project:
+        cadet_workshops[cadet_project_name] = cadet_project["workshop"]
+        print(f"CADET-Hub: group {cadet_project_name} is a workshop group")
+    if not cadet_settings.get("groupMembersFromProjects", True):
+        continue
+    c.Authenticator.allowed_users.update(cadet_members)
+    c.JupyterHub.load_groups[cadet_project_name] = cadet_members
+    if cadet_project_name.endswith(("collab", "collaboration")):
+        # Shared account for real-time collaboration. Phase 2 replaces these with JupyterHub 5
+        # server sharing (no shared passwords).
+        cadet_collab_user = f"{cadet_project_name}-user"
+        c.Authenticator.allowed_users.add(cadet_collab_user)
+        c.JupyterHub.load_groups["collaborative"].append(cadet_collab_user)
+        c.JupyterHub.load_roles.append(
+            {
+                "name": f"rtc-{cadet_project_name}",
+                "scopes": [
+                    "admin-ui",
+                    f"admin:servers!user={cadet_collab_user}",
+                    f"list:users!user={cadet_collab_user}",
+                    f"access:servers!user={cadet_collab_user}",
+                ],
+                "groups": [cadet_project_name],
+            }
+        )
+
+
+def cadet_workshop_of(user):
+    """Name and settings of the user's workshop group, or (None, None)."""
+    names = sorted({group.name for group in user.groups} & cadet_workshops.keys())
+    if not names:
+        return None, None
+    return names[0], cadet_workshops[names[0]]
+
+
+## Server sizes
+
+
+def cadet_profile(slug, display_name, description="", default=False, **override):
+    """A KubeSpawner profile; settings that are None are left at the chart's singleuser values."""
+    return {
+        "slug": slug,
+        "display_name": display_name,
+        "description": description,
+        "default": default,
+        "kubespawner_override": {k: v for k, v in override.items() if v not in (None, {}, [])},
+    }
+
+
+def cadet_profile_from_values(profile):
+    cpu = profile.get("cpu") or {}
+    memory = profile.get("memory") or {}
+    return cadet_profile(
+        profile["slug"],
+        profile.get("displayName", profile["slug"]),
+        profile.get("description", ""),
+        profile.get("default", False),
+        cpu_guarantee=cpu.get("guarantee"),
+        cpu_limit=cpu.get("limit"),
+        mem_guarantee=memory.get("guarantee"),
+        mem_limit=memory.get("limit"),
+        node_selector=profile.get("nodeSelector"),
+        tolerations=profile.get("tolerations"),
+        image=profile.get("image"),
+    )
+
+
+def cadet_profile_list(spawner):
+    """Workshop participants get the workshop's server; everybody else the profiles of their groups.
+
+    KubeSpawner applies the chosen profile when the server starts, after pre_spawn_hook, so the
+    workshop limits and image must be set here and not in the hook.
+    """
+    workshop_name, workshop = cadet_workshop_of(spawner.user)
+    if workshop:
+        return [
+            cadet_profile(
+                f"workshop-{workshop_name}",
+                f"Workshop {workshop_name}",
+                default=True,
+                cpu_guarantee=workshop.get("cpu_guarantee"),
+                cpu_limit=workshop.get("cpu_limit"),
+                mem_guarantee=workshop.get("mem_guarantee"),
+                mem_limit=workshop.get("mem_limit"),
+                image=workshop.get("image"),
+            )
+        ]
+    groups = {group.name for group in spawner.user.groups}
+    return [
+        cadet_profile_from_values(profile)
+        for profile in cadet_settings.get("profiles") or []
+        if not profile.get("groups") or groups & set(profile["groups"])
+    ]
+
+
+c.KubeSpawner.profile_list = cadet_profile_list
+
+
+## Workshops and collaboration, applied when a server starts
+
+
+def cadet_apply_workshop(spawner, group_name, workshop):
+    """Set up the server of a workshop participant.
+
+    The teaching and solution branches are cloned (`workshop-pull` in the JupyterLab image) and
+    the material folder is copied (`workshop-material`) on the first start, and the Launcher shows
+    an "Update workshop files" card (`workshop-update`). Limits and image: cadet_profile_list.
+    """
+    spawner.log.info(f"Workshop {group_name} for user {spawner.user.name}")
+    if "repository" in workshop:
+        spawner.environment = {
+            **spawner.environment,
+            "WORKSHOP_REPOSITORY": workshop["repository"],
+            "WORKSHOP_BRANCH": workshop.get("branch", ""),
+            "WORKSHOP_FOLDER": workshop.get("folder", ""),
+            "WORKSHOP_SOLUTION_BRANCH": workshop.get("solution_branch", ""),
+            "WORKSHOP_SOLUTION_FOLDER": workshop.get("solution_folder", ""),
+            "JUPYTER_APP_LAUNCHER_PATH": "/opt/workshop-launcher",
+        }
+    if "material" in workshop or "material_claim" in workshop:
+        # Mounted read-only outside the home folder; `workshop-material` copies it into the home
+        # folder on the first start. A host folder only works on single-node clusters; on several
+        # nodes use a PersistentVolumeClaim (ReadOnlyMany or ReadWriteMany) on shared storage.
+        source = "/opt/workshop-material"
+        if "material_claim" in workshop:
+            volume = {
+                "persistentVolumeClaim": {"claimName": workshop["material_claim"], "readOnly": True}
+            }
+        else:
+            volume = {"hostPath": {"path": workshop["material"], "type": "Directory"}}
+        spawner.volumes = [*spawner.volumes, {"name": "workshop-material", **volume}]
+        spawner.volume_mounts = [
+            *spawner.volume_mounts,
+            {"name": "workshop-material", "mountPath": source, "readOnly": True},
+        ]
+        spawner.environment = {
+            **spawner.environment,
+            "WORKSHOP_MATERIAL_SOURCE": source,
+            "WORKSHOP_MATERIAL_FOLDER": workshop.get("material_folder", ""),
+        }
+
+
+def cadet_pre_spawn_hook(spawner):
+    group_names = {group.name for group in spawner.user.groups}
+    if "collaborative" in group_names:
+        spawner.log.info(f"Enabling RTC for user {spawner.user.name}")
+        spawner.args = [*spawner.args, "--LabApp.collaborative=True"]
+
+    workshop_name, workshop = cadet_workshop_of(spawner.user)
+    if workshop:
+        if len(group_names & cadet_workshops.keys()) > 1:
+            spawner.log.warning(
+                f"User {spawner.user.name} is in several workshop groups; using {workshop_name}"
+            )
+        cadet_apply_workshop(spawner, workshop_name, workshop)
+
+
+c.KubeSpawner.pre_spawn_hook = cadet_pre_spawn_hook

@@ -1,0 +1,10 @@
+CADET-Hub {{ .Chart.Version }} is installed in namespace {{ .Release.Namespace }}.
+
+{{- with .Values.jupyterhub.proxy.service }}
+{{- if eq .type "NodePort" }}
+JupyterHub listens on port {{ .nodePorts.http }} of every node.
+{{- end }}
+{{- end }}
+
+Watch the hub start:          kubectl -n {{ .Release.Namespace }} get pods -w
+After changing cadetHub.*:    kubectl -n {{ .Release.Namespace }} rollout restart deployment/hub

@@ -1,0 +1,124 @@
+# Default values for the cadet-hub chart.
+#
+# `cadetHub` holds the CADET-Hub settings (read by files/cadet_hub_config.py in the hub).
+# `jupyterhub` is passed to the Zero to JupyterHub chart unchanged; see
+# https://z2jh.jupyter.org/en/stable/resources/reference.html
+
+cadetHub:
+  # Groups, admins and workshops, in the same format as jupyterhub_data/projects.yaml of the
+  # Docker Compose setup. Either here:
+  projects: {}
+  #   admin:
+  #     members: [alice]
+  #   cadet:
+  #     members: [alice, bob]
+  #   workshop_2026_users:
+  #     members: []
+  #     workshop:
+  #       repository: https://github.com/cadet/CADET-Workshop
+  #       branch: teaching
+  #       folder: CADET-Workshop-2026-teaching
+  #       solution_branch: solution
+  #       solution_folder: CADET-Workshop-2026-solution
+  #       mem_limit: 16G
+  #       cpu_limit: 4
+  #       # mem_guarantee: 4G     # optional, reserved per participant
+  #       # cpu_guarantee: 1
+  #       # material: /srv/biogentle       # host folder; only on single-node clusters
+  #       # material_claim: biogentle      # or a PersistentVolumeClaim (any node)
+  #       # material_folder: Biogentle
+  #       # image: ghcr.io/cadet/cadet-hub-lab:workshop-2026
+  #
+  # or as the content of an existing projects.yaml, which takes precedence:
+  #   helm install ... --set-file cadetHub.projectsYaml=jupyterhub_data/projects.yaml
+  projectsYaml: ""
+
+  # Add the members listed in `projects` to the allowed users and to their JupyterHub groups.
+  # Set to false once groups come from the identity provider (Phase 2, Keycloak).
+  groupMembersFromProjects: true
+
+  # Server sizes. Users choose one when starting their server; each user only sees the profiles
+  # of their groups (`groups: []` = everybody). Workshop participants get no choice: their server
+  # uses the limits of the workshop entry. Values not set here fall back to `jupyterhub.singleuser`.
+  profiles:
+    - slug: standard
+      displayName: Standard (2 CPU, 8 GB)
+      description: For notebooks, the GUI and single simulations.
+      default: true
+      groups: []
+      cpu: {guarantee: 0.5, limit: 2}
+      memory: {guarantee: 2G, limit: 8G}
+    - slug: optimization
+      displayName: Optimization (16 CPU, 64 GB)
+      description: For parameter estimation and process optimization.
+      groups: [admin, cadet, ibg-1]
+      cpu: {guarantee: 2, limit: 16}
+      memory: {guarantee: 8G, limit: 64G}
+      # Run on high-RAM nodes only (label the nodes with `kubectl label node <node> cadet-hub/highmem=true`):
+      # nodeSelector: {cadet-hub/highmem: "true"}
+      # tolerations:
+      #   - {key: cadet-hub/highmem, operator: Equal, value: "true", effect: NoSchedule}
+      # image: ghcr.io/cadet/cadet-hub-lab:dev
+
+jupyterhub:
+  hub:
+    # The CADET-Hub configuration (templates/configmap.yaml). The chart's jupyterhub_config.py
+    # loads every *.py file in this folder.
+    extraVolumes:
+      - name: cadet-hub-config
+        configMap:
+          name: cadet-hub-config
+    extraVolumeMounts:
+      - name: cadet-hub-config
+        mountPath: /usr/local/etc/jupyterhub/jupyterhub_config.d
+    config:
+      JupyterHub:
+        admin_access: true
+        # Required; the chart refuses to install without it. Phase 2: generic-oauth (Keycloak).
+        # For a local test cluster see examples/values-local.yaml.
+        # authenticator_class: ...
+
+  proxy:
+    service:
+      # Apache on the host terminates TLS and forwards to this port, as with the Compose setup.
+      # Use an ingress instead when the cluster takes ports 80/443.
+      type: NodePort
+      nodePorts:
+        http: 30082
+
+  singleuser:
+    image:
+      # Built from jupyterlab/Dockerfile by .github/workflows/jupyterlab-image.yml
+      name: ghcr.io/cadet/cadet-hub-lab
+      tag: main
+      pullPolicy: Always
+    defaultUrl: /lab
+    cpu:
+      guarantee: 0.5
+      limit: 2
+    memory:
+      guarantee: 2G
+      limit: 8G
+    storage:
+      type: dynamic
+      capacity: 20Gi
+      homeMountPath: /home/jovyan
+    # Users' servers may reach the internet but not private networks or the cluster (chart default).
+    networkPolicy:
+      enabled: true
+
+  # Stop servers after ~11 hours without activity, as on the Compose setup.
+  cull:
+    enabled: true
+    timeout: 40000
+
+  scheduling:
+    # Fill nodes one after the other, so empty nodes stay free for large servers.
+    userScheduler:
+      enabled: true
+    # Users' servers have priority over placeholder pods (and later over batch jobs).
+    podPriority:
+      enabled: true
+    userPlaceholder:
+      enabled: true
+      replicas: 0
