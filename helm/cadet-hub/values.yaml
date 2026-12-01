@@ -49,9 +49,12 @@ cadetHub:
     loginService: CADET-Hub account
     image: quay.io/keycloak/keycloak:26.3.0
     nodePort: 30083
+    # Keycloak rebuilds itself for these settings on every start, which briefly needs much memory.
+    # The CPU limit also caps Java's thread count; without it, Java sees all of the node's cores
+    # (64 on IBT089) and the build was killed at 2Gi (OOMKilled).
     resources:
-      requests: {cpu: 250m, memory: 1Gi}
-      limits: {memory: 2Gi}
+      requests: {cpu: 500m, memory: 1Gi}
+      limits: {cpu: "2", memory: 4Gi}
     database:
       image: docker.io/library/postgres:17.5
       storage: 5Gi
