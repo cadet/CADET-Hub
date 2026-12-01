@@ -64,8 +64,10 @@ cadet_members_from_projects = cadet_settings.get(
 
 ## Groups, admins, collaboration accounts
 
-c.JupyterHub.load_groups = {"collaborative": {"users": []}}
+# With Keycloak, JupyterHub refuses load_groups ("Group management has been offloaded to the
+# authenticator"): groups are then created and filled at login from the token's group claim.
 if cadet_members_from_projects:
+    c.JupyterHub.load_groups = {"collaborative": {"users": []}}
     c.Authenticator.admin_users.update((cadet_projects.get("admin") or {}).get("members") or [])
 
 # Workshop settings per group (optional `workshop` entry of a project)
