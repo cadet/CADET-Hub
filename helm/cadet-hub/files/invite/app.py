@@ -56,16 +56,24 @@ def _slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text).strip("-")
 
 
+def _dotted_slug(text):
+    """Like _slug, but keeps dots: 'Anna.Müller' -> 'anna.mueller'."""
+    return ".".join(p for p in (_slug(part) for part in text.split(".")) if p)
+
+
 def suggest_username(email, first="", last=""):
-    """First letter of the first name, a dot, the last name: anna.berger@x.de -> a.berger."""
-    if first and last:
-        first_slug, last_slug = _slug(first), _slug(last)
-    else:
-        parts = [p for p in re.split(r"[._-]+", email.split("@")[0]) if p]
-        if len(parts) < 2:
-            return _slug(email.split("@")[0]) or "user"
-        first_slug, last_slug = _slug(parts[0]), _slug(parts[-1])
-    return f"{first_slug[:1]}.{last_slug}" if first_slug and last_slug else (last_slug or "user")
+    """The whole address, '@' as a dot and without the domain ending, so it is practically unique:
+    hannah@lanzrath.de -> hannah.lanzrath, h.lanzrath@fz-juelich.de -> h.lanzrath.fz-juelich.
+
+    The username is fixed when the account is created; the e-mail address can change later.
+    (first and last are not used; kept so the call sites stay simple.)
+    """
+    local, _, domain = email.strip().lower().rpartition("@")
+    labels = [label for label in domain.split(".") if label]
+    if len(labels) > 1:
+        labels = labels[:-1]  # without .de, .com, ...
+    name = ".".join(p for p in (_dotted_slug(local), _dotted_slug(".".join(labels))) if p)
+    return name[:64].strip(".-_") or "user"
 
 
 def unique_username(base, taken):
