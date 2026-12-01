@@ -37,6 +37,10 @@ cadetHub:
   # Ignored with Keycloak: then accounts and group membership come from Keycloak.
   groupMembersFromProjects: true
 
+  # Delete a user's home folder when the user is deleted in the hub. Off: home folders are only
+  # deleted deliberately (kubectl delete pvc).
+  deleteHomeWithUser: false
+
   # Login through Keycloak (accounts by invitation, groups, two-factor). Needs
   # jupyterhub.hub.config.JupyterHub.authenticator_class: generic-oauth. Keycloak is reachable at
   # <publicUrl>/auth: Apache forwards that path to `nodePort`. Its realm (groups = the project
@@ -47,6 +51,10 @@ cadetHub:
     publicUrl: ""            # the hub's public URL, e.g. https://jupyter2.cadet-web.de
     realm: cadet-hub
     loginService: CADET-Hub account
+    # Members of the Keycloak group `admin` get the role cadet-hub-admin (admin panel, other users'
+    # servers; no creating, deleting or changing users). Full JupyterHub admin rights only for this
+    # group, which is normally empty (emergencies).
+    fullAdminGroup: hub-superadmin
     image: quay.io/keycloak/keycloak:26.3.0
     nodePort: 30083
     # Keycloak rebuilds itself for these settings on every start, which briefly needs much memory.

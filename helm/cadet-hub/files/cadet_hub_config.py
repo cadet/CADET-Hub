@@ -53,9 +53,32 @@ if cadet_keycloak.get("enabled"):
     # Group membership comes from Keycloak (group names = project names in projects.yaml)
     c.GenericOAuthenticator.manage_groups = True
     c.GenericOAuthenticator.auth_state_groups_key = "oauth_user.groups"
-    c.GenericOAuthenticator.admin_groups = {"admin"}
     # Accounts exist only by invitation (no self-registration in the realm)
     c.GenericOAuthenticator.allow_all = True
+
+    # Accounts are created and deleted in Keycloak only. The Keycloak group `admin` therefore gets
+    # a restricted role: admin panel and other users' servers, but no creating, deleting or
+    # changing users and groups. Full JupyterHub admin rights only for members of the
+    # (normally empty) group `hub-superadmin`; users not in it lose them at their next login.
+    c.GenericOAuthenticator.admin_groups = {cadet_keycloak.get("fullAdminGroup", "hub-superadmin")}
+    c.JupyterHub.load_roles.append(
+        {
+            "name": "cadet-hub-admin",
+            "description": "CADET-Hub administrators: servers and admin panel, no user management",
+            "scopes": [
+                "admin-ui",
+                "list:users",
+                "read:users",
+                "read:users:activity",
+                "admin:servers",
+                "access:servers",
+                "list:groups",
+                "read:groups",
+                "read:hub",
+            ],
+            "groups": ["admin"],
+        }
+    )
 
 # Members from projects.yaml only without Keycloak; with Keycloak, Keycloak's groups apply.
 cadet_members_from_projects = cadet_settings.get(
@@ -170,6 +193,10 @@ def cadet_profile_list(spawner):
 
 
 c.KubeSpawner.profile_list = cadet_profile_list
+
+# Deleting a user in the hub (admin panel or API) keeps their home folder (KubeSpawner deletes it
+# by default). Delete it deliberately with `kubectl delete pvc claim-<user>` if needed.
+c.KubeSpawner.delete_pvc = bool(cadet_settings.get("deleteHomeWithUser", False))
 
 
 ## Workshops and collaboration, applied when a server starts

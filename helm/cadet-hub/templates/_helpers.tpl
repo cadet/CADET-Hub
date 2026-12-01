@@ -56,9 +56,10 @@ from its environment.
 {{- $kc := .Values.cadetHub.keycloak -}}
 {{- $base := trimSuffix "/" (toString $kc.publicUrl) -}}
 {{- $projects := include "cadet-hub.projects" . | fromYaml -}}
-{{- $groups := list (dict "name" "admin") -}}
+{{- $fullAdmin := $kc.fullAdminGroup | default "hub-superadmin" -}}
+{{- $groups := list (dict "name" "admin") (dict "name" $fullAdmin) -}}
 {{- range $name, $_ := $projects -}}
-{{- if ne $name "admin" -}}
+{{- if and (ne $name "admin") (ne $name $fullAdmin) -}}
 {{- $groups = append $groups (dict "name" $name) -}}
 {{- end -}}
 {{- end -}}

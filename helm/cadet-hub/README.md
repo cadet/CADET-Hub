@@ -109,6 +109,22 @@ First steps after the install:
 
    The user changes the password at the first login.
 
+### Administration with Keycloak: where to do what
+
+| Task | Where |
+|---|---|
+| Create an account, reset a password, change groups, lock or delete an account | Keycloak (`<publicUrl>/auth/admin`, realm `cadet-hub`) |
+| Start and stop servers, see who is active, open a user's server | Hub admin panel (`<publicUrl>/hub/admin`) |
+| Delete a home folder | Deliberately, on the cluster: `kubectl delete pvc claim-<user>` |
+
+Members of the Keycloak group `admin` get the JupyterHub role `cadet-hub-admin`:
+- **Allowed:** the admin panel, starting, stopping and opening other users' servers, viewing users and groups.
+- **Not allowed:** creating, deleting or changing users. The panel may still show those buttons, but the hub refuses the action.
+
+Full JupyterHub admin rights only go to the Keycloak group `hub-superadmin` (`cadetHub.keycloak.fullAdminGroup`). Keep it empty, except in emergencies; the rights are taken away again at the next login after leaving the group.
+
+Deleting a user in the hub keeps their home folder (`cadetHub.deleteHomeWithUser: false`).
+
 ### Groups and workshops
 
 Either in the values (`cadetHub.projects`, same format as `projects.yaml`) or from an existing file:
