@@ -461,16 +461,29 @@ class SendHandler(InviteHandler):
                         raise ValueError("username already taken; check the list again")
                     user_id = await self.keycloak.create_user(entry)
                     await self.keycloak.add_to_group(user_id, group_id)
-                    await self.keycloak.send_invitation(
-                        user_id,
-                        self.cfg["linkValidDays"] * 86400,
-                        "jupyterhub",
-                        f"{base}/hub/",
-                    )
-                    result.update(cls="ok", note="Invited")
-                    log.info(
-                        f"{inviter} invited {entry['username']} <{entry['email']}> into {group}"
-                    )
+                    try:
+                        await self.keycloak.send_invitation(
+                            user_id,
+                            self.cfg["linkValidDays"] * 86400,
+                            "jupyterhub",
+                            f"{base}/hub/",
+                        )
+                    except KeycloakError as error:
+                        # The account exists and is in the group; only the e-mail is missing
+                        result.update(
+                            cls="warn",
+                            note=f"Account created, but the e-mail could not be sent ({error}). "
+                            "Fix the cause, then use 'Send again' under Pending invitations.",
+                        )
+                        log.warning(
+                            f"{inviter} created {entry['username']} in {group}, e-mail failed: "
+                            f"{error}"
+                        )
+                    else:
+                        result.update(cls="ok", note="Invited")
+                        log.info(
+                            f"{inviter} invited {entry['username']} <{entry['email']}> into {group}"
+                        )
             except (ValueError, KeycloakError) as error:
                 result.update(cls="bad", note=f"Failed: {error}")
                 log.warning(f"{inviter}: inviting {entry['email']} failed: {error}")
