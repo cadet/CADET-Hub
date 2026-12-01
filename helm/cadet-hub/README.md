@@ -48,6 +48,8 @@ The chart does not install without `jupyterhub.hub.config.JupyterHub.authenticat
 
 ### Login through Keycloak
 
+Why Keycloak and not another login solution: [docs/decisions/login-keycloak.md](../../docs/decisions/login-keycloak.md).
+
 With `cadetHub.keycloak.enabled`, the chart also installs Keycloak and its PostgreSQL database.
 
 - **Accounts are invite-only.** There is no self-registration: an administrator creates each account in Keycloak.
