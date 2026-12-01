@@ -25,7 +25,7 @@ cadet_projects = (_cadet_yaml.safe_load((_CADET_DIR / "projects.yaml").read_text
 
 ## Groups, admins, collaboration accounts
 
-c.JupyterHub.load_groups = {"collaborative": []}
+c.JupyterHub.load_groups = {"collaborative": {"users": []}}
 c.Authenticator.admin_users.update((cadet_projects.get("admin") or {}).get("members") or [])
 
 # Workshop settings per group (optional `workshop` entry of a project)
@@ -38,13 +38,13 @@ for cadet_project_name, cadet_project in cadet_projects.items():
     if not cadet_settings.get("groupMembersFromProjects", True):
         continue
     c.Authenticator.allowed_users.update(cadet_members)
-    c.JupyterHub.load_groups[cadet_project_name] = cadet_members
+    c.JupyterHub.load_groups[cadet_project_name] = {"users": list(cadet_members)}
     if cadet_project_name.endswith(("collab", "collaboration")):
         # Shared account for real-time collaboration. Phase 2 replaces these with JupyterHub 5
         # server sharing (no shared passwords).
         cadet_collab_user = f"{cadet_project_name}-user"
         c.Authenticator.allowed_users.add(cadet_collab_user)
-        c.JupyterHub.load_groups["collaborative"].append(cadet_collab_user)
+        c.JupyterHub.load_groups["collaborative"]["users"].append(cadet_collab_user)
         c.JupyterHub.load_roles.append(
             {
                 "name": f"rtc-{cadet_project_name}",
