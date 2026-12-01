@@ -72,7 +72,7 @@ spec:
           requests:
             storage: {{ $db.storage }}
 ---
-# Only Keycloak may connect to the database.
+# Only Keycloak and its backup job may connect to the database.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -86,11 +86,15 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
   policyTypes: ["Ingress"]
   ingress:
+    # Keycloak, and the backup job (also used for restoring, see README)
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: cadet-hub-keycloak
               app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [cadet-hub-keycloak, cadet-hub-keycloak-backup]
       ports:
         - port: 5432
 {{- end }}

@@ -1,0 +1,86 @@
+{{- if and .Values.cadetHub.keycloak.enabled .Values.cadetHub.keycloak.backup.enabled }}
+{{- $kc := .Values.cadetHub.keycloak }}
+{{- $backup := $kc.backup }}
+# Nightly copy of the Keycloak database (accounts, groups, realm settings) with pg_dump, kept for
+# `keepDays` days in the volume below. The volume is on the same machine as the database: it
+# protects against a damaged database or mistakes, not against losing the disk. Copy the files
+# elsewhere for that (see README, Backup of the Keycloak database).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cadet-hub-keycloak-backup
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-backup") | nindent 4 }}
+  annotations:
+    # Kept on `helm uninstall`, like the backups themselves should be
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ $backup.storage }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cadet-hub-keycloak-backup
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-backup") | nindent 4 }}
+spec:
+  schedule: {{ $backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-backup") | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999    # postgres in the official image
+            runAsGroup: 999
+            fsGroup: 999
+          containers:
+            - name: pg-dump
+              # Same image as the database, so pg_dump matches the server version
+              image: {{ $kc.database.image }}
+              env:
+                - name: PGHOST
+                  value: cadet-hub-keycloak-db
+                - name: PGUSER
+                  value: keycloak
+                - name: PGDATABASE
+                  value: keycloak
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: cadet-hub-keycloak
+                      key: db-password
+                - name: KEEP_DAYS
+                  value: {{ $backup.keepDays | quote }}
+              command:
+                - sh
+                - -ec
+                - |
+                  file="/backup/keycloak-$(date +%Y-%m-%d_%H%M).dump"
+                  pg_dump --format=custom --file="${file}.part"
+                  mv "${file}.part" "${file}"
+                  echo "Written ${file}"
+                  find /backup -name 'keycloak-*.dump' -mtime "+${KEEP_DAYS}" -print -delete
+                  ls -lh /backup
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: cadet-hub-keycloak-backup
+{{- end }}

@@ -125,6 +125,70 @@ Full JupyterHub admin rights only go to the Keycloak group `hub-superadmin` (`ca
 
 Deleting a user in the hub keeps their home folder (`cadetHub.deleteHomeWithUser: false`).
 
+### Backup of the Keycloak database
+
+Accounts, groups and realm settings exist only in Keycloak's database.
+- **What runs:** every night (`cadetHub.keycloak.backup.schedule`, default 02:30), the CronJob `cadet-hub-keycloak-backup` writes a `pg_dump` into the volume `cadet-hub-keycloak-backup`.
+- **Retention:** 14 days (`keepDays`).
+- **The volume is kept on `helm uninstall`.**
+- **Limit:** it's on the same machine as the database. It protects against a damaged database and mistakes, not against losing the disk. Copy the files elsewhere regularly for that (see below).
+
+Run a backup now and look at the result:
+
+```bash
+kubectl -n cadet-hub create job --from=cronjob/cadet-hub-keycloak-backup keycloak-backup-manual
+kubectl -n cadet-hub logs -f job/keycloak-backup-manual
+```
+
+**Restore** (replaces all accounts and groups with the state of the backup):
+
+```bash
+# 1. Stop Keycloak
+kubectl -n cadet-hub scale deployment/cadet-hub-keycloak --replicas=0
+
+# 2. Helper pod with the backup volume; its labels allow it to reach the database
+kubectl -n cadet-hub apply -f - <<'YAML'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: keycloak-restore
+  labels:
+    app.kubernetes.io/name: cadet-hub-keycloak-backup
+    app.kubernetes.io/instance: cadet-hub    # the release name
+spec:
+  securityContext: {runAsUser: 999, runAsGroup: 999, fsGroup: 999}
+  containers:
+    - name: restore
+      image: docker.io/library/postgres:17.5   # cadetHub.keycloak.database.image
+      command: ["sleep", "3600"]
+      env:
+        - {name: PGHOST, value: cadet-hub-keycloak-db}
+        - {name: PGUSER, value: keycloak}
+        - {name: PGDATABASE, value: keycloak}
+        - name: PGPASSWORD
+          valueFrom: {secretKeyRef: {name: cadet-hub-keycloak, key: db-password}}
+      volumeMounts: [{name: backup, mountPath: /backup}]
+  volumes:
+    - {name: backup, persistentVolumeClaim: {claimName: cadet-hub-keycloak-backup}}
+YAML
+kubectl -n cadet-hub wait --for=condition=Ready pod/keycloak-restore
+kubectl -n cadet-hub exec keycloak-restore -- ls -lh /backup
+
+# 3. Restore one of the listed files
+kubectl -n cadet-hub exec keycloak-restore -- \
+  pg_restore --clean --if-exists --no-owner -d keycloak /backup/keycloak-<date>_<time>.dump
+
+# 4. Clean up, start Keycloak
+kubectl -n cadet-hub delete pod keycloak-restore
+kubectl -n cadet-hub scale deployment/cadet-hub-keycloak --replicas=1
+```
+
+**Copy a backup elsewhere:** with the helper pod from step 2 running:
+
+```bash
+kubectl -n cadet-hub cp keycloak-restore:/backup/keycloak-<date>_<time>.dump ./keycloak-<date>_<time>.dump
+```
+
 ### Groups and workshops
 
 Either in the values (`cadetHub.projects`, same format as `projects.yaml`) or from an existing file:

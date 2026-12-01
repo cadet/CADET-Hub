@@ -69,6 +69,12 @@ cadetHub:
       resources:
         requests: {cpu: 100m, memory: 256Mi}
         limits: {memory: 1Gi}
+    # Nightly pg_dump of the database into the volume cadet-hub-keycloak-backup (same machine).
+    backup:
+      enabled: true
+      schedule: "30 2 * * *"   # every night at 02:30 (node time)
+      keepDays: 14
+      storage: 5Gi
 
   # Server sizes. Users choose one when starting their server; each user only sees the profiles
   # of their groups (`groups: []` = everybody). Workshop participants get no choice: their server
