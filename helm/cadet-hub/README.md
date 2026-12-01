@@ -46,6 +46,56 @@ Remove everything with `k3d cluster delete cadet-hub`.
 
 The chart does not install without `jupyterhub.hub.config.JupyterHub.authenticator_class`. The `dummy` authenticator is only accepted with a password, and is for local tests only.
 
+### Login through Keycloak
+
+With `cadetHub.keycloak.enabled`, the chart also installs Keycloak and its PostgreSQL database.
+
+- **Accounts are invite-only.** There is no self-registration: an administrator creates each account in Keycloak.
+- **Groups come from Keycloak.** Group membership is taken from Keycloak; the `members` lists in `projects` are ignored. Workshop settings and server sizes still come from the values.
+
+```yaml
+cadetHub:
+  keycloak:
+    enabled: true
+    publicUrl: https://jupyter2.cadet-web.de
+jupyterhub:
+  hub:
+    config:
+      JupyterHub:
+        authenticator_class: generic-oauth
+```
+
+- **Address:** Keycloak is at `<publicUrl>/auth`. Apache forwards that path to the NodePort `cadetHub.keycloak.nodePort` (30083). The hub talks to Keycloak directly inside the cluster.
+- **Realm import:** on the first start, Keycloak imports the realm `cadet-hub`. It contains the groups (`admin` plus the project names), the client `jupyterhub` with the group claim, brute-force protection and a password policy (at least 12 characters). An existing realm is never overwritten; later changes are made in the admin console.
+- **Secrets:** the client secret, the database password and the temporary Keycloak administrator's password are generated once, in the Secret `cadet-hub-keycloak`. The Secret is kept on `helm uninstall`.
+- **Usernames:** must be the same as on the old hub (e.g. `h.lanzrath`), so that home folders can be migrated by name.
+
+Apache, in the virtual host, **before** the rules for `/`:
+
+```apache
+ProxyPass        /auth http://<node>:30083/auth
+ProxyPassReverse /auth http://<node>:30083/auth
+# Admin console and master realm only from the institute network
+<LocationMatch "^/auth/(admin|realms/master)">
+    Require ip 134.94.0.0/16
+</LocationMatch>
+```
+
+First steps after the install:
+
+1. Get the temporary administrator password:
+   ```bash
+   kubectl get secret cadet-hub-keycloak -o jsonpath='{.data.admin-password}' | base64 -d; echo
+   ```
+2. Log in at `<publicUrl>/auth/admin` as `admin`.
+3. In the `master` realm, create a personal administrator with two-factor authentication, then delete the temporary `admin`.
+4. In the realm `cadet-hub`, add users:
+   - *Users → Create user*: set the username and e-mail, and join the groups.
+   - *Credentials*: set a temporary password.
+   - For administrators, also add the required action *Configure OTP*.
+
+   The user changes the password at the first login.
+
 ### Groups and workshops
 
 Either in the values (`cadetHub.projects`, same format as `projects.yaml`) or from an existing file:

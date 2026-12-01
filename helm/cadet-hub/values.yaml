@@ -34,8 +34,30 @@ cadetHub:
   projectsYaml: ""
 
   # Add the members listed in `projects` to the allowed users and to their JupyterHub groups.
-  # Set to false once groups come from the identity provider (Phase 2, Keycloak).
+  # Ignored with Keycloak: then accounts and group membership come from Keycloak.
   groupMembersFromProjects: true
+
+  # Login through Keycloak (accounts by invitation, groups, two-factor). Needs
+  # jupyterhub.hub.config.JupyterHub.authenticator_class: generic-oauth. Keycloak is reachable at
+  # <publicUrl>/auth: Apache forwards that path to `nodePort`. Its realm (groups = the project
+  # names, the JupyterHub client) is imported on the first start only; change it in the admin
+  # console afterwards. Usernames must match those on the old hub, so home folders can be migrated.
+  keycloak:
+    enabled: false
+    publicUrl: ""            # the hub's public URL, e.g. https://jupyter2.cadet-web.de
+    realm: cadet-hub
+    loginService: CADET-Hub account
+    image: quay.io/keycloak/keycloak:26.3.0
+    nodePort: 30083
+    resources:
+      requests: {cpu: 250m, memory: 1Gi}
+      limits: {memory: 2Gi}
+    database:
+      image: docker.io/library/postgres:17.5
+      storage: 5Gi
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {memory: 1Gi}
 
   # Server sizes. Users choose one when starting their server; each user only sees the profiles
   # of their groups (`groups: []` = everybody). Workshop participants get no choice: their server
@@ -71,6 +93,14 @@ jupyterhub:
     extraVolumeMounts:
       - name: cadet-hub-config
         mountPath: /usr/local/etc/jupyterhub/jupyterhub_config.d
+    extraEnv:
+      # OAuth client secret for Keycloak (templates/keycloak-secret.yaml); absent without Keycloak
+      CADET_HUB_KEYCLOAK_CLIENT_SECRET:
+        valueFrom:
+          secretKeyRef:
+            name: cadet-hub-keycloak
+            key: client-secret
+            optional: true
     config:
       JupyterHub:
         admin_access: true

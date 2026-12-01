@@ -1,0 +1,131 @@
+{{- if .Values.cadetHub.keycloak.enabled }}
+{{- $kc := .Values.cadetHub.keycloak }}
+{{- $base := trimSuffix "/" (toString $kc.publicUrl) }}
+# Keycloak: accounts, groups and login for the hub, at <publicUrl>/auth.
+# Apache forwards <publicUrl>/auth to the NodePort below; the hub calls the Service directly.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cadet-hub-keycloak-realm
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak") | nindent 4 }}
+data:
+  cadet-hub-realm.json: |
+    {{- include "cadet-hub.realm" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadet-hub-keycloak
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak") | nindent 4 }}
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: cadet-hub-keycloak
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: {{ $kc.nodePort }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cadet-hub-keycloak
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak") | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cadet-hub-keycloak
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak") | nindent 8 }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: keycloak
+          image: {{ $kc.image }}
+          # --import-realm creates the realm on the first start only; an existing realm is kept.
+          args: ["start", "--import-realm"]
+          env:
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL_HOST
+              value: cadet-hub-keycloak-db
+            - name: KC_DB_URL_DATABASE
+              value: keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: db-password
+            # Public URL for browsers (through Apache, which terminates TLS) ...
+            - name: KC_HOSTNAME
+              value: {{ printf "%s/auth" $base | quote }}
+            # ... while the hub calls http://cadet-hub-keycloak:8080/auth inside the cluster
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HTTP_RELATIVE_PATH
+              value: /auth
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: admin
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: admin-password
+            # Used by the realm import (${CADET_HUB_CLIENT_SECRET} in the realm file)
+            - name: CADET_HUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: client-secret
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          startupProbe:
+            httpGet:
+              path: /auth/health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /auth/health/ready
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /auth/health/live
+              port: management
+            periodSeconds: 30
+          resources:
+            {{- toYaml $kc.resources | nindent 12 }}
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+      volumes:
+        - name: realm
+          configMap:
+            name: cadet-hub-keycloak-realm
+{{- end }}

@@ -8,11 +8,7 @@ kind: ConfigMap
 metadata:
   name: cadet-hub-config
   labels:
-    app.kubernetes.io/name: {{ .Chart.Name }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
-    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "hub-config") | nindent 4 }}
 data:
   cadet_hub_config.py: |
 {{ .Files.Get "files/cadet_hub_config.py" | indent 4 }}

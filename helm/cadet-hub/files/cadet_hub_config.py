@@ -6,12 +6,14 @@ Loaded by the Zero to JupyterHub chart's jupyterhub_config.py from
 traitlets'. Names defined here end up in that namespace, hence the `cadet_` prefixes.
 
 Reads, from the same folder (templates/configmap.yaml):
-- cadet-hub.yaml: the chart's `cadetHub` values (profiles, groupMembersFromProjects)
+- cadet-hub.yaml: the chart's `cadetHub` values (profiles, groupMembersFromProjects, keycloak)
 - projects.yaml: groups, admins and workshops, as in jupyterhub_data/projects.yaml of the Docker
   Compose setup
 """
 
+import os as _cadet_os
 from pathlib import Path as _CadetPath
+from urllib.parse import urlencode as _cadet_urlencode
 
 import yaml as _cadet_yaml
 
@@ -22,11 +24,49 @@ cadet_settings = _cadet_yaml.safe_load((_CADET_DIR / "cadet-hub.yaml").read_text
 cadet_projects = (_cadet_yaml.safe_load((_CADET_DIR / "projects.yaml").read_text()) or {}).get(
     "projects"
 ) or {}
+cadet_keycloak = cadet_settings.get("keycloak") or {}
+
+## Login through Keycloak (templates/keycloak.yaml)
+
+if cadet_keycloak.get("enabled"):
+    # The browser reaches Keycloak through Apache (<publicUrl>/auth); the hub calls it directly
+    # inside the cluster. Keycloak answers both (KC_HOSTNAME_BACKCHANNEL_DYNAMIC).
+    _cadet_base = cadet_keycloak["publicUrl"].rstrip("/")
+    _cadet_realm = cadet_keycloak.get("realm", "cadet-hub")
+    _cadet_public = f"{_cadet_base}/auth/realms/{_cadet_realm}/protocol/openid-connect"
+    _cadet_internal = (
+        f"http://cadet-hub-keycloak:8080/auth/realms/{_cadet_realm}/protocol/openid-connect"
+    )
+    c.GenericOAuthenticator.client_id = "jupyterhub"
+    c.GenericOAuthenticator.client_secret = _cadet_os.environ["CADET_HUB_KEYCLOAK_CLIENT_SECRET"]
+    c.GenericOAuthenticator.oauth_callback_url = f"{_cadet_base}/hub/oauth_callback"
+    c.GenericOAuthenticator.authorize_url = f"{_cadet_public}/auth"
+    c.GenericOAuthenticator.token_url = f"{_cadet_internal}/token"
+    c.GenericOAuthenticator.userdata_url = f"{_cadet_internal}/userinfo"
+    c.GenericOAuthenticator.logout_redirect_url = f"{_cadet_public}/logout?" + _cadet_urlencode(
+        {"client_id": "jupyterhub", "post_logout_redirect_uri": f"{_cadet_base}/hub/login"}
+    )
+    c.GenericOAuthenticator.scope = ["openid", "profile", "email"]
+    # Same usernames as on the old hub, so home folders can be migrated by name
+    c.GenericOAuthenticator.username_claim = "preferred_username"
+    c.GenericOAuthenticator.login_service = cadet_keycloak.get("loginService", "CADET-Hub account")
+    # Group membership comes from Keycloak (group names = project names in projects.yaml)
+    c.GenericOAuthenticator.manage_groups = True
+    c.GenericOAuthenticator.auth_state_groups_key = "oauth_user.groups"
+    c.GenericOAuthenticator.admin_groups = {"admin"}
+    # Accounts exist only by invitation (no self-registration in the realm)
+    c.GenericOAuthenticator.allow_all = True
+
+# Members from projects.yaml only without Keycloak; with Keycloak, Keycloak's groups apply.
+cadet_members_from_projects = cadet_settings.get(
+    "groupMembersFromProjects", True
+) and not cadet_keycloak.get("enabled")
 
 ## Groups, admins, collaboration accounts
 
 c.JupyterHub.load_groups = {"collaborative": {"users": []}}
-c.Authenticator.admin_users.update((cadet_projects.get("admin") or {}).get("members") or [])
+if cadet_members_from_projects:
+    c.Authenticator.admin_users.update((cadet_projects.get("admin") or {}).get("members") or [])
 
 # Workshop settings per group (optional `workshop` entry of a project)
 cadet_workshops = {}
@@ -35,7 +75,7 @@ for cadet_project_name, cadet_project in cadet_projects.items():
     if "workshop" in cadet_project:
         cadet_workshops[cadet_project_name] = cadet_project["workshop"]
         print(f"CADET-Hub: group {cadet_project_name} is a workshop group")
-    if not cadet_settings.get("groupMembersFromProjects", True):
+    if not cadet_members_from_projects:
         continue
     c.Authenticator.allowed_users.update(cadet_members)
     c.JupyterHub.load_groups[cadet_project_name] = {"users": list(cadet_members)}

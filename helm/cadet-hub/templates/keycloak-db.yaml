@@ -1,0 +1,96 @@
+{{- if .Values.cadetHub.keycloak.enabled }}
+{{- $db := .Values.cadetHub.keycloak.database }}
+# PostgreSQL for Keycloak (accounts, groups, sessions). One instance; back up with pg_dump.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadet-hub-keycloak-db
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-db") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cadet-hub-keycloak-db
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cadet-hub-keycloak-db
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-db") | nindent 4 }}
+spec:
+  serviceName: cadet-hub-keycloak-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cadet-hub-keycloak-db
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-db") | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ $db.image }}
+          env:
+            - name: POSTGRES_DB
+              value: keycloak
+            - name: POSTGRES_USER
+              value: keycloak
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: db-password
+            # Subfolder, because the volume's root may contain lost+found
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"]
+            periodSeconds: 10
+          resources:
+            {{- toYaml $db.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ $db.storage }}
+---
+# Only Keycloak may connect to the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cadet-hub-keycloak-db
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "keycloak-db") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cadet-hub-keycloak-db
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cadet-hub-keycloak
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - port: 5432
+{{- end }}
