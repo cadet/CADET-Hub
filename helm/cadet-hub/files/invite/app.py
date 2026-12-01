@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import re
+import signal
 import time
 import unicodedata
 from urllib.parse import quote, urlencode
@@ -560,7 +561,11 @@ def main():
     )
     HTTPServer(app, xheaders=True).listen(int(os.environ.get("CADET_INVITE_PORT", "8000")))
     log.info(f"CADET-Hub invitation page at {prefix}")
-    ioloop.IOLoop.current().start()
+    # As the container's main process (PID 1), Python ignores SIGTERM unless handled, and
+    # Kubernetes would wait 30 s before killing the pod on every restart.
+    loop = ioloop.IOLoop.current()
+    signal.signal(signal.SIGTERM, lambda *_: loop.add_callback_from_signal(loop.stop))
+    loop.start()
 
 
 if __name__ == "__main__":
