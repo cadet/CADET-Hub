@@ -46,6 +46,7 @@ At first, Keycloak offers one way to log in: **local accounts created by invitat
 - **One login (5):** Keycloak is a standard OpenID Connect provider. GitLab and other services can use the same accounts.
 - **DMZ (6):** it runs on our own cluster and needs no connection into the institute network.
 - **Open source, widely used (7):** Apache 2.0 licence, a Cloud Native Computing Foundation project, and common in research and university infrastructures. It is packaged in the chart, so partners install it with the hub.
+- **Documented by JupyterHub:** the official Zero to JupyterHub documentation shows Keycloak as its example of a self-hosted identity provider for `GenericOAuthenticator`, with the same settings we use (`preferred_username` as the username, Keycloak's OpenID Connect URLs): [Authentication and Authorization, section "KeyCloak"](https://z2jh.jupyter.org/en/stable/administrator/authentication.html).
 
 ## Costs and consequences
 
