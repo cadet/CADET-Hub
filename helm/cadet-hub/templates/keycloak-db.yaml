@@ -63,6 +63,20 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            {{- if .Values.cadetHub.keycloak.backup.enabled }}
+            # The nightly backups (templates/keycloak-backup.yaml), read-only: for restoring
+            # directly in this pod. Also makes local-path create the volume right away instead of
+            # at the first backup (helm --wait waits for it).
+            - name: backup
+              mountPath: /backup
+              readOnly: true
+            {{- end }}
+      {{- if .Values.cadetHub.keycloak.backup.enabled }}
+      volumes:
+        - name: backup
+          persistentVolumeClaim:
+            claimName: cadet-hub-keycloak-backup
+      {{- end }}
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -86,7 +100,7 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name }}
   policyTypes: ["Ingress"]
   ingress:
-    # Keycloak, and the backup job (also used for restoring, see README)
+    # Keycloak, and the backup job
     - from:
         - podSelector:
             matchLabels:
