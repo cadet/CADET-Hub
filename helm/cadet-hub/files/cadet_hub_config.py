@@ -80,6 +80,42 @@ if cadet_keycloak.get("enabled"):
         }
     )
 
+    # Invitation page (files/invite/app.py, templates/invite.yaml): a service in its own pod. The
+    # hub only knows its API token; the Keycloak access for creating users stays in that pod.
+    cadet_invite = cadet_settings.get("invite") or {}
+    if cadet_invite.get("enabled"):
+        c.JupyterHub.services.append(
+            {
+                "name": "invite",
+                "url": "http://cadet-hub-invite:8000",
+                "api_token": _cadet_os.environ["CADET_HUB_INVITE_API_TOKEN"],
+                "oauth_no_confirm": True,
+            }
+        )
+        # The page reads the groups of whoever opens it, to decide where they may invite
+        c.JupyterHub.load_roles.append(
+            {
+                "name": "cadet-hub-invite-service",
+                "scopes": ["read:users:name", "read:users:groups"],
+                "services": ["invite"],
+            }
+        )
+        # Who may open the page; which groups each of them may invite into is checked by the page
+        _cadet_inviters = set()
+        if cadet_invite.get("adminsInviteEverywhere", True):
+            _cadet_inviters.add("admin")
+        for _cadet_groups in (cadet_invite.get("inviters") or {}).values():
+            _cadet_inviters.update(_cadet_groups or [])
+        if _cadet_inviters:
+            c.JupyterHub.load_roles.append(
+                {
+                    "name": "cadet-hub-inviter",
+                    "description": "May open the invitation page",
+                    "scopes": ["access:services!service=invite"],
+                    "groups": sorted(_cadet_inviters),
+                }
+            )
+
 # Members from projects.yaml only without Keycloak; with Keycloak, Keycloak's groups apply.
 cadet_members_from_projects = cadet_settings.get(
     "groupMembersFromProjects", True

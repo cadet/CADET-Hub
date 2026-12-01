@@ -85,7 +85,7 @@ from its environment.
       "directAccessGrantsEnabled" false
       "implicitFlowEnabled" false
       "serviceAccountsEnabled" false
-      "redirectUris" (list (printf "%s/hub/oauth_callback" $base))
+      "redirectUris" (list (printf "%s/hub/oauth_callback" $base) (printf "%s/hub/" $base))
       "webOrigins" (list $base)
       "attributes" (dict "post.logout.redirect.uris" (printf "%s/hub/*" $base))
       "protocolMappers" (list $groupsMapper) -}}
@@ -104,5 +104,42 @@ from its environment.
       "passwordPolicy" "length(12) and notUsername"
       "groups" $groups
       "clients" (list $client) -}}
+{{- if .Values.cadetHub.invite.enabled -}}
+{{- /* Invitation page: may create users, add them to groups and send invitation e-mails */ -}}
+{{- $invite := dict
+      "clientId" "cadet-hub-invite"
+      "name" "CADET-Hub invitation page"
+      "enabled" true
+      "protocol" "openid-connect"
+      "publicClient" false
+      "clientAuthenticatorType" "client-secret"
+      "secret" "${CADET_HUB_INVITE_CLIENT_SECRET}"
+      "standardFlowEnabled" false
+      "directAccessGrantsEnabled" false
+      "implicitFlowEnabled" false
+      "serviceAccountsEnabled" true -}}
+{{- $serviceAccount := dict
+      "username" "service-account-cadet-hub-invite"
+      "enabled" true
+      "serviceAccountClientId" "cadet-hub-invite"
+      "clientRoles" (dict "realm-management" (list "manage-users" "view-users" "query-users" "query-groups")) -}}
+{{- $_ := set $realm "clients" (append $realm.clients $invite) -}}
+{{- $_ := set $realm "users" (list $serviceAccount) -}}
+{{- end -}}
+{{- with $kc.smtp -}}
+{{- if .host -}}
+{{- $_ := set $realm "smtpServer" (dict
+      "host" .host
+      "port" (toString (.port | default 587))
+      "from" .from
+      "fromDisplayName" (.fromDisplayName | default "CADET-Hub")
+      "replyTo" (.replyTo | default "")
+      "starttls" (toString (ne .starttls false))
+      "ssl" "false"
+      "auth" (toString (not (empty .user)))
+      "user" (.user | default "")
+      "password" "${CADET_HUB_SMTP_PASSWORD}") -}}
+{{- end -}}
+{{- end -}}
 {{- toPrettyJson $realm -}}
 {{- end -}}

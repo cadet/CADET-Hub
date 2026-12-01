@@ -69,12 +69,39 @@ cadetHub:
       resources:
         requests: {cpu: 100m, memory: 256Mi}
         limits: {memory: 1Gi}
+    # E-mail for invitations and password reset. Only used when the realm is first imported;
+    # afterwards change it in the admin console (Realm settings -> Email). The password goes into a
+    # Secret created by hand:
+    #   kubectl -n cadet-hub create secret generic cadet-hub-smtp --from-literal=password='...'
+    smtp:
+      host: ""                 # e.g. mail.fz-juelich.de
+      port: 587
+      starttls: true
+      from: ""                 # e.g. cadet@fz-juelich.de
+      fromDisplayName: CADET-Hub
+      replyTo: ""
+      user: ""                 # login of the mailbox; empty: no login
+      passwordSecret: cadet-hub-smtp
     # Nightly pg_dump of the database into the volume cadet-hub-keycloak-backup (same machine).
     backup:
       enabled: true
       schedule: "30 2 * * *"   # every night at 02:30 (node time)
       keepDays: 14
       storage: 5Gi
+
+  # Invitation page at <publicUrl>/services/invite/ (needs keycloak.enabled): invite lists of
+  # people by e-mail into a group. Keycloak sends them a link to verify the address and set a
+  # password. The groups `admin` and keycloak.fullAdminGroup can never be invited into.
+  invite:
+    enabled: true
+    # Members of `admin` may invite into every group in `projects`
+    adminsInviteEverywhere: true
+    # Further rights: group to invite into -> groups whose members may do that, e.g.
+    #   workshop_2027_users: [cadet]
+    inviters: {}
+    linkValidDays: 7
+    # The hub image (JupyterHub's service library); keep in step with the jupyterhub chart version
+    image: quay.io/jupyterhub/k8s-hub:4.2.0
 
   # Server sizes. Users choose one when starting their server; each user only sees the profiles
   # of their groups (`groups: []` = everybody). Workshop participants get no choice: their server
@@ -117,6 +144,13 @@ jupyterhub:
           secretKeyRef:
             name: cadet-hub-keycloak
             key: client-secret
+            optional: true
+      # API token of the invitation page (templates/invite.yaml)
+      CADET_HUB_INVITE_API_TOKEN:
+        valueFrom:
+          secretKeyRef:
+            name: cadet-hub-keycloak
+            key: invite-api-token
             optional: true
     config:
       JupyterHub:

@@ -127,6 +127,48 @@ Full JupyterHub admin rights only go to the Keycloak group `hub-superadmin` (`ca
 
 Deleting a user in the hub keeps their home folder (`cadetHub.deleteHomeWithUser: false`).
 
+### Invitation page
+
+With Keycloak, the chart adds an invitation page at `<publicUrl>/services/invite/`. In the hub, it's under *Services → invite*.
+- **Who can use it:** admins, and group leaders for their own groups.
+- **How it works:** paste or upload a list of people (e-mail, name), choose a group, check the preview with suggested usernames (first letter + last name, editable), and send. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub.
+- **People who already have an account** are only added to the group, without an e-mail.
+- **"Pending invitations"** lists who hasn't finished yet, with a button to send the invitation again.
+
+Who may invite into which group:
+
+```yaml
+cadetHub:
+  invite:
+    adminsInviteEverywhere: true      # members of `admin`: every group in `projects`
+    inviters:                         # group to invite into -> groups whose members may do that
+      workshop_2027_users: [cadet]
+```
+
+The groups `admin` and `hub-superadmin` can never be invited into; give those rights in Keycloak only.
+
+The page runs in its own pod with its own Keycloak client (`cadet-hub-invite`). Keycloak allows that client to manage users; the page itself only creates accounts, adds them to groups and sends invitations. The hub only holds the page's API token, not the Keycloak access.
+
+**Prerequisite:** Keycloak can send e-mail. On a new installation set `cadetHub.keycloak.smtp`, and create the password Secret before installing:
+
+```bash
+kubectl -n cadet-hub create secret generic cadet-hub-smtp --from-literal=password='...'
+```
+
+On an existing installation, set it in the admin console under *Realm settings → Email*.
+
+**Existing realm** (installed before the invitation page): the realm import doesn't run again, so set these up once in the admin console, realm `cadet-hub`:
+1. *Clients → Create client*, Client ID `cadet-hub-invite`. *Client authentication* on; *Standard flow* and *Direct access grants* off; *Service accounts roles* on.
+2. Tab *Service accounts roles → Assign role → Filter by clients*: `realm-management` `manage-users`, `view-users`, `query-users`, `query-groups`.
+3. Tab *Credentials*: copy the client secret into the chart's Secret, then restart the page:
+   ```bash
+   read -rs -p 'Client secret: ' S; echo
+   kubectl -n cadet-hub patch secret cadet-hub-keycloak --type merge -p "{\"stringData\":{\"invite-client-secret\":\"$S\"}}"
+   unset S
+   kubectl -n cadet-hub rollout restart deployment/cadet-hub-invite
+   ```
+4. *Clients → jupyterhub → Valid redirect URIs*: add `<publicUrl>/hub/`. This is the "Back to CADET-Hub" link after setting the password.
+
 ### Backup of the Keycloak database
 
 Accounts, groups and realm settings exist only in Keycloak's database.
