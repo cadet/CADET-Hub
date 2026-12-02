@@ -184,7 +184,7 @@ Message: <em>{{ plan["message"] }}</em>
 <strong>Stop all servers:</strong> unsaved work is lost; servers start with the current image next time; e.g. after a new JupyterLab image.<br>
 <strong>Both:</strong> first all servers are stopped, then the hub restarts.</div>
 <fieldset><legend>When</legend>
-<label class="opt">In <input type="number" name="minutes" value="15" min="0" max="10080" step="1" style="width:6rem" required> minutes <span class="muted">(0 = now)</span></label>
+<label class="opt">In <input type="number" name="minutes" value="3" min="0" max="10080" step="1" style="width:6rem" required> minutes <span class="muted">(0 = now)</span></label>
 <label class="opt">or at <input type="datetime-local" id="at_local"> <span class="muted">(your local time; overrides the minutes)</span></label>
 <input type="hidden" name="at_epoch" id="at_epoch">
 </fieldset>
@@ -271,7 +271,7 @@ class PlanHandler(MaintenanceHandler):
                 return
         else:
             try:
-                minutes = float(self.get_body_argument("minutes", "15").replace(",", "."))
+                minutes = float(self.get_body_argument("minutes", "3").replace(",", "."))
             except ValueError:
                 await self.show("Please enter the minutes as a number; nothing was planned.", "bad")
                 return
