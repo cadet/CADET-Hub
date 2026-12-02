@@ -26,6 +26,8 @@
   <rect class="ext plan" x="880" y="30" width="250" height="60" rx="8"/>
   <text x="1005" y="55" text-anchor="middle" class="t">Own machine (laptop)</text>
   <text x="1005" y="74" text-anchor="middle" class="s">client cadet-hub-jobs (planned, level 2)</text>
+  <text x="800" y="52" text-anchor="middle" class="s">API token</text>
+  <text x="800" y="84" text-anchor="middle" class="s">no Keycloak</text>
 
   <rect class="ext" x="400" y="30" width="320" height="60" rx="8"/>
   <text x="560" y="55" text-anchor="middle" class="t">Apache on ibt761</text>
@@ -146,6 +148,8 @@
   <text x="817" y="651" text-anchor="middle" class="s">namespace cadet-hub-jobs</text>
   <text x="817" y="665" text-anchor="middle" class="s">no access to hub or home folders</text>
 
+  <!-- jobs: from the proxy straight to the job service (token checked by the hub) -->
+  <path class="line plan" d="M90,298 L90,306 L62,306 L62,642 L73,642" marker-end="url(#arrow)"/>
   <path class="line plan" d="M265,642 L298,642" marker-end="url(#arrow)"/>
   <path class="line plan" d="M490,642 L523,642" marker-end="url(#arrow)"/>
 
@@ -157,6 +161,7 @@
     <path class="line plan" d="M170,674 L170,691"/>
   </g>
   <text x="300" y="712" class="s">Laptop or JupyterLab: cadet-hub-jobs submit --size large --input ./study -- python optimize.py</text>
+  <text x="300" y="748" class="s">From a laptop: an API token from /hub/token (once, with expiry; only for the job service), no Keycloak login per job.</text>
   <text x="300" y="730" class="s">The job gets the input folder and returns its output folder; fetch it with cadet-hub-jobs fetch &lt;id&gt;.</text>
 
   <!-- Terms -->
