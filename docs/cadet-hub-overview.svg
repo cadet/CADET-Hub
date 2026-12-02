@@ -16,6 +16,7 @@
       .vol { fill: #fff4e0; stroke: #c98316; stroke-width: 1.5; }
       .ext { fill: #f2f2f2; stroke: #777; stroke-width: 1.5; }
       .plan { stroke-dasharray: 6 4; }
+      .tag { font-size: 9px; font-weight: 700; letter-spacing: .04em; }
       .line { stroke: #555; stroke-width: 1.5; fill: none; }
       .web { stroke: #1f6fd1; stroke-width: 2.5; fill: none; }
       .login { stroke: #e07b00; stroke-width: 2.5; fill: none; }
@@ -26,18 +27,21 @@
 
   <!-- Outside the cluster -->
   <rect class="ext" x="20" y="30" width="200" height="60" rx="8"/>
-  <text x="120" y="55" text-anchor="middle" class="t">Browser</text>
-  <text x="120" y="74" text-anchor="middle" class="s">users, group leaders, admins</text>
+  <text x="26" y="41" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
+  <text x="120" y="59" text-anchor="middle" class="t">Browser</text>
+  <text x="120" y="77" text-anchor="middle" class="s">users, group leaders, admins</text>
 
   <rect class="ext plan" x="880" y="30" width="250" height="60" rx="8"/>
-  <text x="1005" y="55" text-anchor="middle" class="t">Own machine (laptop)</text>
-  <text x="1005" y="74" text-anchor="middle" class="s">client cadet-hub-jobs (planned, level 2)</text>
+  <text x="886" y="41" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
+  <text x="1005" y="59" text-anchor="middle" class="t">Own machine (laptop)</text>
+  <text x="1005" y="77" text-anchor="middle" class="s">client cadet-hub-jobs (planned, level 2)</text>
   <text x="800" y="50" text-anchor="middle" class="s" fill="#8e44ad">jobs: API token</text>
   <text x="800" y="80" text-anchor="middle" class="s" fill="#8e44ad">never via Keycloak</text>
 
   <rect class="ext" x="400" y="30" width="320" height="60" rx="8"/>
-  <text x="560" y="55" text-anchor="middle" class="t">Apache on ibt761 · jupyter2.cadet-web.de</text>
-  <text x="560" y="74" text-anchor="middle" class="s">the only entrance: TLS, sorts requests by path</text>
+  <text x="406" y="41" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
+  <text x="560" y="59" text-anchor="middle" class="t">Apache on ibt761 · jupyter2.cadet-web.de</text>
+  <text x="560" y="77" text-anchor="middle" class="s">the only entrance: TLS, sorts requests by path</text>
 
   <path class="web" d="M220,54 L397,54" marker-end="url(#arrow-web)"/>
   <path class="login" d="M220,68 L397,68" marker-end="url(#arrow-login)"/>
@@ -65,26 +69,32 @@
   <text x="910" y="226" text-anchor="end" class="t" fill="#3b6fd8">Namespace cadet-hub</text>
 
   <rect class="pod" x="75" y="240" width="130" height="58" rx="6"/>
+  <text x="81" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="140" y="263" text-anchor="middle" class="t">proxy</text>
   <text x="140" y="281" text-anchor="middle" class="s">NodePort 30082</text>
 
   <rect class="pod" x="215" y="240" width="130" height="58" rx="6"/>
+  <text x="221" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="280" y="263" text-anchor="middle" class="t">hub</text>
   <text x="280" y="281" text-anchor="middle" class="s">JupyterHub, quotas</text>
 
   <rect class="pod" x="355" y="240" width="130" height="58" rx="6"/>
+  <text x="361" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="420" y="263" text-anchor="middle" class="t">keycloak</text>
   <text x="420" y="281" text-anchor="middle" class="s">login · /auth, 30083</text>
 
   <rect class="pod" x="495" y="240" width="130" height="58" rx="6"/>
+  <text x="501" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="560" y="263" text-anchor="middle" class="t">keycloak-db</text>
   <text x="560" y="281" text-anchor="middle" class="s">PostgreSQL + backup</text>
 
   <rect class="pod" x="635" y="240" width="130" height="58" rx="6"/>
+  <text x="641" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="700" y="263" text-anchor="middle" class="t">users</text>
   <text x="700" y="281" text-anchor="middle" class="s">User management</text>
 
   <rect class="pod" x="775" y="240" width="135" height="58" rx="6"/>
+  <text x="781" y="251" class="tag" fill="#3b6fd8">POD</text>
   <text x="842" y="263" text-anchor="middle" class="t">maintenance</text>
   <text x="842" y="281" text-anchor="middle" class="s">restart, stop servers</text>
 
@@ -105,16 +115,19 @@
   <text x="85" y="352" class="s">Sizes per group (Standard, Optimization) · quota per group for large sizes · large servers stop after 4 h idle · a start waits for room</text>
 
   <rect class="pod" x="90" y="365" width="250" height="70" rx="6"/>
+  <text x="96" y="376" class="tag" fill="#3b6fd8">POD</text>
   <text x="215" y="387" text-anchor="middle" class="t">jupyter-&lt;user&gt;</text>
   <text x="215" y="405" text-anchor="middle" class="s">label size: optimization, group: cadet</text>
   <text x="215" y="421" text-anchor="middle" class="s">guaranteed 2 CPU / 8 GB, limit 16 / 64</text>
 
   <rect class="pod" x="365" y="365" width="250" height="70" rx="6"/>
+  <text x="371" y="376" class="tag" fill="#3b6fd8">POD</text>
   <text x="490" y="387" text-anchor="middle" class="t">jupyter-&lt;user&gt;</text>
   <text x="490" y="405" text-anchor="middle" class="s">label size: standard</text>
   <text x="490" y="421" text-anchor="middle" class="s">guaranteed 0.5 CPU / 2 GB, limit 2 / 8</text>
 
   <rect class="pod" x="640" y="365" width="250" height="70" rx="6" stroke-dasharray="3 3"/>
+  <text x="646" y="376" class="tag" fill="#3b6fd8">POD</text>
   <text x="765" y="395" text-anchor="middle" class="t">… one pod per running server</text>
   <text x="765" y="415" text-anchor="middle" class="s">gone when the server stops</text>
 
@@ -122,14 +135,16 @@
   <g>
     <path class="vol" d="M120,460 v38 a95,8 0 0 0 190,0 v-38"/>
     <ellipse class="vol" cx="215" cy="460" rx="95" ry="8"/>
-    <text x="215" y="485" text-anchor="middle" class="s">volume claim-&lt;user&gt;</text>
+    <text x="134" y="476" class="tag" fill="#b06f00">VOLUME</text>
+    <text x="215" y="485" text-anchor="middle" class="s">claim-&lt;user&gt;</text>
     <text x="215" y="500" text-anchor="middle" class="s">home folder, stays</text>
     <path class="line" d="M215,435 L215,451"/>
   </g>
   <g>
     <path class="vol" d="M395,460 v38 a95,8 0 0 0 190,0 v-38"/>
     <ellipse class="vol" cx="490" cy="460" rx="95" ry="8"/>
-    <text x="490" y="485" text-anchor="middle" class="s">volume claim-&lt;user&gt;</text>
+    <text x="409" y="476" class="tag" fill="#b06f00">VOLUME</text>
+    <text x="490" y="485" text-anchor="middle" class="s">claim-&lt;user&gt;</text>
     <text x="490" y="500" text-anchor="middle" class="s">home folder, stays</text>
     <path class="line" d="M490,435 L490,451"/>
   </g>
@@ -141,21 +156,25 @@
   <text x="70" y="595" class="s">From JupyterLab or an own machine · group cadet · jobs up to 32 cores / 160 GB (more borrowed while idle) · limited runtime · internet allowed</text>
 
   <rect class="pod plan" x="75" y="610" width="190" height="64" rx="6"/>
+  <text x="81" y="621" class="tag" fill="#3b6fd8">POD</text>
   <text x="170" y="633" text-anchor="middle" class="t">job service</text>
   <text x="170" y="651" text-anchor="middle" class="s">/services/jobs/api, token login</text>
   <text x="170" y="665" text-anchor="middle" class="s">allowed images and sizes</text>
 
   <rect class="ext plan" x="300" y="610" width="190" height="64" rx="6"/>
+  <text x="306" y="621" class="tag" fill="#666">ADD-ON</text>
   <text x="395" y="633" text-anchor="middle" class="t">Kueue</text>
   <text x="395" y="651" text-anchor="middle" class="s">queue and quota per group</text>
   <text x="395" y="665" text-anchor="middle" class="s">admits a job when there is room</text>
 
   <rect class="pod plan" x="525" y="610" width="180" height="64" rx="6"/>
+  <text x="531" y="621" class="tag" fill="#3b6fd8">POD</text>
   <text x="615" y="633" text-anchor="middle" class="t">job pod</text>
   <text x="615" y="651" text-anchor="middle" class="s">image hub or minimal</text>
   <text x="615" y="665" text-anchor="middle" class="s">runs the script, then ends</text>
 
   <rect class="pod plan" x="725" y="610" width="185" height="64" rx="6"/>
+  <text x="731" y="621" class="tag" fill="#3b6fd8">POD</text>
   <text x="817" y="633" text-anchor="middle" class="t">job pod …</text>
   <text x="817" y="651" text-anchor="middle" class="s">namespace cadet-hub-jobs</text>
   <text x="817" y="665" text-anchor="middle" class="s">no access to hub or home folders</text>
@@ -166,10 +185,11 @@
   <path class="job" d="M490,642 L522,642" marker-end="url(#arrow-job)"/>
 
   <g>
-    <path class="vol plan" d="M80,700 v44 a90,8 0 0 0 180,0 v-44"/>
+    <path class="vol plan" d="M80,700 v46 a90,8 0 0 0 180,0 v-46"/>
     <ellipse class="vol plan" cx="170" cy="700" rx="90" ry="8"/>
-    <text x="170" y="724" text-anchor="middle" class="s">job data: inputs, results</text>
-    <text x="170" y="739" text-anchor="middle" class="s">kept for a limited time</text>
+    <text x="94" y="716" class="tag" fill="#b06f00">VOLUME</text>
+    <text x="170" y="728" text-anchor="middle" class="s">job data: inputs, results</text>
+    <text x="170" y="742" text-anchor="middle" class="s">kept for a limited time</text>
     <path class="line plan" d="M170,674 L170,691"/>
   </g>
   <text x="300" y="712" class="s">Laptop or JupyterLab: cadet-hub-jobs submit --size large --input ./study -- python optimize.py</text>
@@ -186,7 +206,7 @@
     <text x="20" y="950"><tspan class="t" fill="#000">Guarantee / limit</tspan>: resources reserved for a pod / the most it may use when the node has room.</text>
     <text x="20" y="972"><tspan class="t" fill="#000">Label</tspan>: a tag on a pod, e.g. cadet-hub/size and cadet-hub/quota-group, which the hub counts for quotas.</text>
     <text x="20" y="994"><tspan class="t" fill="#000">Server</tspan>: a user's JupyterLab environment, one pod. <tspan class="t" fill="#000">Job</tspan>: a pod that runs one task to its end.</text>
-    <text x="20" y="1016"><tspan class="t" fill="#000">Queue (Kueue)</tspan>: lets a job start when its group's quota has room; otherwise it waits.</text>
+    <text x="20" y="1016"><tspan class="t" fill="#000">Queue (Kueue)</tspan>: lets a job start when its group's quota has room; otherwise it waits. An add-on: runs in its own pods.</text>
   </g>
 
   <!-- Legend -->
