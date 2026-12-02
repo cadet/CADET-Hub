@@ -92,7 +92,7 @@ cadetHub:
   # User management at <publicUrl>/services/user-management/ (needs keycloak.enabled), in the hub
   # menu Services -> User management. Tabs: Groups (members of the groups one manages: add people
   # who have an account, remove), Invite (lists of people by e-mail; Keycloak sends them a link to
-  # verify the address and set a password), Pending invitations, and for admins All accounts (lock,
+  # verify the address and set a password), Pending invitations, and for admins Manage accounts (lock,
   # unlock, delete; home folders are never deleted there). The groups `admin` and
   # keycloak.fullAdminGroup are never managed there.
   userManagement:

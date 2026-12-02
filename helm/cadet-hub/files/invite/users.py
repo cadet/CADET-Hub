@@ -4,7 +4,7 @@ https://<hub>/services/user-management/ (templates/user-management.yaml). Tabs:
 - Groups: members of the groups one manages (status, last activity on the hub); add people who
   already have an account, remove people from a group
 - Invite / Pending invitations: app.py
-- All accounts (admins only): search; lock, unlock, delete
+- Manage accounts (admins only): all accounts with a filter; lock, unlock, delete
 
 Who manages which groups: admins every project group (adminsManageAll), group leaders the groups
 listed for them (groupLeaders); see CadetHandler.rights in app.py.
@@ -21,6 +21,7 @@ locked or deleted here, and the admin groups cannot be edited here: use Keycloak
 import json
 import logging
 import os
+import re
 import signal
 from urllib.parse import quote
 
@@ -49,6 +50,9 @@ TEMPLATES = {
 <title>User management · CADET-Hub</title>
 <style>{% raw style %}
 .info { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; }
+.danger-box { border: 2px solid var(--bad); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; background: color-mix(in srgb, var(--bad) 8%, var(--bg)); }
+.danger-box strong.title { color: var(--bad); }
+pre { white-space: pre-wrap; word-break: break-all; overflow-x: auto; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); padding: .5rem; border-radius: 4px; font-size: 13px; }
 .inline { display: inline; } button.danger { background: var(--bad); } button.plain { background: transparent; color: var(--accent); border: 1px solid var(--line); }
 nav.tabs { max-width: 64rem; margin: 0 auto; padding: 0 16px; display: flex; gap: .25rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 nav.tabs a { padding: .5rem .8rem; color: var(--fg); text-decoration: none; border-bottom: 2px solid transparent; }
@@ -56,7 +60,7 @@ nav.tabs a.active { border-bottom-color: var(--accent); color: var(--accent); fo
 input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .4rem; width: 20rem; max-width: 100%; }
 </style></head><body>
 <header><strong>CADET-Hub · User management</strong><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
-<nav class="tabs">{% for key, label, href in [("groups", "Groups", ""), ("invite", "Invite", "invite"), ("pending", "Pending invitations", "pending")] + ([("people", "All accounts", "people")] if is_admin else []) %}<a href="{{ prefix }}{{ href }}" class="{{ 'active' if tab == key else '' }}">{{ label }}</a>{% end %}</nav>
+<nav class="tabs">{% for key, label, href in [("groups", "Groups", ""), ("invite", "Invite", "invite"), ("pending", "Pending invitations", "pending")] + ([("people", "Manage accounts", "people")] if is_admin else []) %}<a href="{{ prefix }}{{ href }}" class="{{ 'active' if tab == key else '' }}">{{ label }}</a>{% end %}</nav>
 <main>{% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}{% block main %}{% end %}</main>
 <script>
 // Live filter: rows (tr[data-row]) not containing the typed text are hidden; group headings and
@@ -92,7 +96,7 @@ document.querySelectorAll("input[data-filter]").forEach(function (input) {
 <p class="muted">Removing someone from a group takes effect at their next login (or when an admin stops their server). The account itself stays.</p>
 {% end %}""",
     "people.html": """{% extends "base.html" %}{% block main %}
-<h1>All accounts</h1>
+<h1>Manage accounts</h1>
 <p><input type="search" data-filter placeholder="Filter: username, name, e-mail or group" aria-label="Filter accounts"></p>
 {% if truncated or q %}<form method="get" action="{{ prefix }}people"><input type="search" name="q" value="{{ q }}" placeholder="Search all accounts in Keycloak"> <button class="small" type="submit">Search</button>{% if q %} <a href="{{ prefix }}people">Show all</a>{% end %}</form>{% end %}
 {% if is_admin %}<div class="info"><strong>Servers:</strong> to start, stop or open someone's server (their JupyterLab environment), use the <a href="/hub/admin">hub's admin page</a>.</div>{% else %}<p class="muted">To stop or restart someone's server, ask a CADET-Hub administrator.</p>{% end %}
@@ -109,21 +113,22 @@ document.querySelectorAll("input[data-filter]").forEach(function (input) {
 <a href="{{ prefix }}delete?username={{ url_escape(p['username']) }}">Delete…</a>{% end %}</td>
 </tr>{% end %}</table></div>{% end %}
 <div class="info"><strong>Lock</strong> turns the login off and stops the person's server; nothing is deleted. <strong>Unlock</strong> turns it back on, with the same home folder.<br>
-<strong>Delete</strong> (asks for confirmation) removes the Keycloak account and the hub user. <strong>The home folder is not deleted</strong>: it stays on the cluster, so its data can still be handed over or archived.</div>
-<div class="info"><strong class="bad">Deleting a home folder cannot be undone</strong>, and there is no backup of home folders on the cluster yet. It is never done from this page. An administrator with cluster access does it by hand (as <code>cadet</code> on IBT089):
-<pre>kubectl -n cadet-hub get pvc -o custom-columns=NAME:.metadata.name,USER:.metadata.annotations.hub\\.jupyter\\.org/username
-kubectl -n cadet-hub delete pvc &lt;NAME of the person's home folder&gt;</pre>
-Only after the account is deleted, and after checking with the person or their group leader that the data is no longer needed.</div>
+<strong>Delete</strong> (asks for confirmation) removes the Keycloak account and the hub user.</div>
+<div class="danger-box"><strong class="title">Deleting an account here does NOT delete its home folder.</strong>
+An administrator with cluster access can delete a home folder (as <code>cadet</code> on IBT089). Home folders are named <code>claim-</code> plus the username, with dots and other characters as <code>-</code> and often a short code at the end:
+<pre>kubectl -n cadet-hub get pvc
+kubectl -n cadet-hub delete pvc &lt;NAME from the list&gt;</pre>
+Delete the account here first, and the home folder only if its data is no longer needed. <strong class="title">This cannot be undone</strong> (there is no backup of home folders yet).</div>
 {% end %}""",
     "delete.html": """{% extends "base.html" %}{% block main %}
 <h1>Delete the account <code>{{ person["username"] }}</code></h1>
 <p>{{ person.get("firstName", "") }} {{ person.get("lastName", "") }} · {{ person.get("email", "") }} · groups: {{ ", ".join(groups) or "none" }}</p>
 <p>This stops the person's server, removes their hub user and deletes their Keycloak account. They can no longer log in. Inviting the same address again creates a new account.</p>
-<div class="info"><strong>The home folder is not deleted.</strong> It stays on the cluster, so its data can still be handed over or archived.
-To delete it, an administrator with cluster access runs (as <code>cadet</code> on IBT089):
-<pre>kubectl -n cadet-hub get pvc -o custom-columns=NAME:.metadata.name,USER:.metadata.annotations.hub\\.jupyter\\.org/username | grep -F '{{ person["username"] }}'
+<div class="danger-box"><strong class="title">Deleting an account here does NOT delete its home folder.</strong>
+An administrator with cluster access can delete it afterwards (as <code>cadet</code> on IBT089):
+<pre>kubectl -n cadet-hub get pvc | grep claim-{{ pvc_grep }}
 kubectl -n cadet-hub delete pvc &lt;NAME from the first command&gt;</pre>
-<strong class="bad">Deleting a home folder cannot be undone.</strong> There is no backup of home folders on the cluster yet.</div>
+Delete the account here first, and the home folder only if its data is no longer needed. <strong class="title">This cannot be undone</strong> (there is no backup of home folders yet).</div>
 <form method="post" action="{{ prefix }}delete">{% raw xsrf_form_html() %}<input type="hidden" name="username" value="{{ person['username'] }}">
 <label class="field" for="confirm">Type the username to confirm</label><input type="text" id="confirm" name="confirm" autocomplete="off" required>
 <p><button class="danger" type="submit">Delete the account</button> <a href="{{ prefix }}people?q={{ url_escape(person['username']) }}">Cancel</a></p></form>
@@ -141,6 +146,12 @@ def _status(person):
     if not person.get("emailVerified"):
         return "active (e-mail not verified)", "ok"
     return "active", "ok"
+
+
+def _pvc_grep(person):
+    """Start of the home folder's volume name: KubeSpawner writes dots and other characters as
+    '-' (and often appends a short code), e.g. t.person -> claim-t-person---1a2b3c4d."""
+    return re.sub(r"[^a-z0-9]+", "-", person["username"].lower()).strip("-")
 
 
 class UsersHandler(CadetHandler):
@@ -236,7 +247,7 @@ class PeopleHandler(UsersHandler):
     MAX_LISTED = 300
 
     async def people_page(self, q, message="", message_cls="ok"):
-        """All accounts (sorted by username), or those matching the search."""
+        """Manage accounts: all accounts (sorted by username), or those matching the search."""
         activity = await self.last_activity()
         params = {"max": str(self.MAX_LISTED + 1), "briefRepresentation": "false"}
         if q:
@@ -304,7 +315,9 @@ class DeleteHandler(PeopleHandler):
     async def get(self):
         await self.require_admin()
         person, groups = await self._checked(self.get_argument("username", ""))
-        await self.page("delete.html", "people", person=person, groups=groups)
+        await self.page(
+            "delete.html", "people", person=person, groups=groups, pvc_grep=_pvc_grep(person)
+        )
 
     @web.authenticated
     async def post(self):
@@ -318,6 +331,7 @@ class DeleteHandler(PeopleHandler):
                 "bad",
                 person=person,
                 groups=groups,
+                pvc_grep=_pvc_grep(person),
             )
             return
         # Keycloak first, so the person cannot log in again in between

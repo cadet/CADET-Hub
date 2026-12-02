@@ -144,7 +144,7 @@ First steps after the install:
 |---|---|
 | Create an account, reset a password, change groups, lock or delete an account | Keycloak (`<publicUrl>/auth/admin`, realm `cadet-hub`) |
 | Start and stop servers, see who is active, open a user's server | Hub admin panel (`<publicUrl>/hub/admin`) |
-| Delete a home folder | Deliberately, on the cluster: `kubectl delete pvc claim-<user>` |
+| Delete a home folder | Deliberately, on the cluster: `kubectl -n cadet-hub get pvc`, then `kubectl -n cadet-hub delete pvc <NAME>` (names: `claim-` plus the username with `-` for dots, often with a short code) |
 
 Members of the Keycloak group `admin` get the JupyterHub role `cadet-hub-admin`:
 - **Allowed:** the admin panel, starting, stopping and opening other users' servers, viewing users and groups.
@@ -163,7 +163,7 @@ With Keycloak, the chart adds a user management page at `<publicUrl>/services/us
 | **Groups** | Members of the groups one manages: status (active, invited, locked), last activity on the hub. Add people who already have an account (username or e-mail); remove people from a group | their groups | all project groups |
 | **Invite** | Paste or upload a list of people (e-mail, name), choose a group, check the preview, send. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub. People who already have an account are only added to the group | ✓ | ✓ |
 | **Pending invitations** | Who hasn't finished their invitation yet, with *Send again* | ✓ | ✓ |
-| **All accounts** | All accounts (with a filter). Lock / unlock, delete (type the username to confirm) | | ✓ |
+| **Manage accounts** | Manage accounts (with a filter). Lock / unlock, delete (type the username to confirm) | | ✓ |
 
 **Usernames:** the Invite tab suggests one from the whole e-mail address, with `@` as a dot and without the domain ending (`hannah@lanzrath.de` → `hannah.lanzrath`, `h.lanzrath@fz-juelich.de` → `h.lanzrath.fz-juelich`). The suggestion can be edited.
 
@@ -171,7 +171,7 @@ With Keycloak, the chart adds a user management page at `<publicUrl>/services/us
 - **Lock:** Keycloak login off and Keycloak sessions ended; the hub user is removed, which stops the server and ends hub sessions. Nothing else is deleted.
 - **Unlock** turns the login back on. The hub user is created again at the next login, with the same home folder.
 - **Delete** removes the Keycloak account and the hub user.
-- **Home folders are never deleted by the page.** *All accounts* and the delete confirmation show the commands to delete one by hand, and warn that it can't be undone.
+- **Home folders are never deleted by the page.** *Manage accounts* and the delete confirmation show the commands to delete one by hand, and warn that it can't be undone.
 
 **Never managed here:** the groups `admin` and `hub-superadmin`, accounts in those groups, and one's own account. Use Keycloak for those.
 

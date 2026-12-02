@@ -16,7 +16,7 @@
       "linkValidDays" (int $um.linkValidDays) }}
 # User management (files/invite/users.py and app.py): one JupyterHub service at
 # <publicUrl>/services/user-management/ with the tabs Groups, Invite, Pending invitations and (admins)
-# All accounts. Runs in its own pod: the Keycloak client that may manage users (cadet-hub-invite) is
+# Manage accounts. Runs in its own pod: the Keycloak client that may manage users (cadet-hub-invite) is
 # only here, not in the hub. The hub registers the service and its roles (files/cadet_hub_config.py).
 apiVersion: v1
 kind: ConfigMap

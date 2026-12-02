@@ -85,7 +85,7 @@ if cadet_keycloak.get("enabled"):
     )
 
     # User management (files/invite/, templates/user-management.yaml): one service with the tabs
-    # Groups, Invite, Pending invitations, All accounts, in its own pod. The hub only knows its API
+    # Groups, Invite, Pending invitations, Manage accounts, in its own pod. The hub only knows its API
     # token; the Keycloak access for managing users stays in that pod.
     cadet_users = cadet_settings.get("userManagement") or {}
     if cadet_users.get("enabled"):
@@ -247,7 +247,7 @@ def cadet_profile_list(spawner):
 c.KubeSpawner.profile_list = cadet_profile_list
 
 # Deleting a user in the hub (admin panel or API) keeps their home folder (KubeSpawner deletes it
-# by default). Delete it deliberately with `kubectl delete pvc claim-<user>` if needed.
+# by default). Delete it deliberately with `kubectl -n cadet-hub get pvc`, then `kubectl -n cadet-hub delete pvc <NAME>` (names: `claim-` plus the username with `-` for dots, often with a short code) if needed.
 c.KubeSpawner.delete_pvc = bool(cadet_settings.get("deleteHomeWithUser", False))
 
 
