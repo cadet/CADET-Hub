@@ -37,7 +37,7 @@
   <text x="40" y="300" class="k">Limited by</text>
   <text x="40" y="322" class="s">• server sizes per group (Standard, Optimization)</text>
   <text x="40" y="342" class="s">• a quota per group for the large size</text>
-  <text x="40" y="362" class="s">• large servers stop after 4 h without activity</text>
+  <text x="40" y="362" class="s">• large servers stop sooner when idle</text>
   <text x="40" y="398" class="k">When full</text>
   <text x="40" y="420" class="s">the start is refused (quota) or waits for room</text>
 
@@ -72,18 +72,18 @@
   <text x="595" y="259" text-anchor="middle" class="s">inputs and results</text>
 
   <text x="530" y="300" class="k">Limited by</text>
-  <text x="530" y="322" class="s">• group cadet only (for now)</text>
-  <text x="530" y="342" class="s">• a queue with up to 32 cores / 160 GB</text>
+  <text x="530" y="322" class="s">• only groups allowed in the values</text>
+  <text x="530" y="342" class="s">• a queue with a quota per group</text>
   <text x="530" y="362" class="s">• a maximum runtime per job</text>
   <text x="530" y="398" class="k">When full</text>
   <text x="530" y="420" class="s">the job waits in the queue</text>
 
   <!-- Shared capacity -->
-  <text x="20" y="478" class="k">Both share the machine: IBT089, 64 cores / 372 GB (a second machine later adds room for both)</text>
+  <text x="20" y="478" class="k">Both share the cluster's capacity; more nodes add room for both</text>
   <rect x="20" y="492" width="480" height="34" rx="6" fill="#cfe8cf" stroke="#4a9a4a"/>
   <text x="260" y="514" text-anchor="middle" class="t" font-size="14" fill="#2e7d32">servers: the rest, they come first</text>
   <rect x="500" y="492" width="480" height="34" rx="6" fill="#ead9f3" stroke="#8e44ad" class="plan"/>
-  <text x="740" y="514" text-anchor="middle" class="t" font-size="14" fill="#6c3483">jobs: up to 32 cores / 160 GB</text>
+  <text x="740" y="514" text-anchor="middle" class="t" font-size="14" fill="#6c3483">jobs: up to their queue's quota</text>
   <text x="20" y="550" class="s">Jobs may borrow capacity that servers leave idle. Either level can be switched off without the other.</text>
 
   <!-- Legend -->

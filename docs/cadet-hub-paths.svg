@@ -19,9 +19,9 @@
   </defs>
   <rect width="1000" height="605" fill="#ffffff"/>
 
-  <!-- FZJ network -->
+  <!-- institute network -->
   <rect x="265" y="12" width="725" height="528" rx="14" fill="#f4f8fb" stroke="#7a9bb5" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <text x="280" y="30" class="tag" fill="#4d7491" font-size="11">FZJ NETWORK</text>
+  <text x="280" y="30" class="tag" fill="#4d7491" font-size="11">INSTITUTE NETWORK</text>
 
   <!-- Outside the cluster -->
   <rect class="ext" x="30" y="40" width="200" height="64" rx="8"/>
@@ -31,8 +31,8 @@
 
   <rect class="ext" x="300" y="40" width="240" height="64" rx="8"/>
   <text x="306" y="53" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
-  <text x="420" y="74" text-anchor="middle" class="t">Apache (ibt761)</text>
-  <text x="420" y="93" text-anchor="middle" class="s">entrance from outside, https</text>
+  <text x="420" y="74" text-anchor="middle" class="t">Reverse proxy</text>
+  <text x="420" y="93" text-anchor="middle" class="s">e.g. Apache; entrance, https</text>
 
   <rect class="ext plan" x="770" y="40" width="200" height="64" rx="8"/>
   <text x="776" y="53" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
@@ -42,20 +42,20 @@
   <path class="web" d="M230,62 L297,62" marker-end="url(#a-web)"/>
   <path class="login" d="M230,84 L297,84" marker-end="url(#a-login)"/>
 
-  <!-- IBT089 -->
+  <!-- cluster -->
   <rect x="280" y="140" width="695" height="385" rx="12" fill="#fafafa" stroke="#333" stroke-width="2"/>
-  <text x="296" y="512" class="t">IBT089</text>
-  <text x="358" y="512" class="s">Kubernetes cluster (k3s, one node) · namespace cadet-hub</text>
+  <text x="296" y="512" class="t">Cluster</text>
+  <text x="362" y="512" class="s">Kubernetes, one or more nodes · namespace cadet-hub</text>
 
-  <!-- Apache sorts by path -->
+  <!-- the reverse proxy sorts by path -->
   <path class="web" d="M385,104 L385,227" marker-end="url(#a-web)"/>
   <text x="378" y="190" text-anchor="end" class="s" fill="#1f6fd1">port 30082</text>
   <path class="login" d="M500,104 L500,170 L680,170 L680,227" marker-end="url(#a-login)"/>
   <text x="688" y="205" class="s" fill="#e07b00">/auth, port 30083</text>
 
-  <!-- jobs from own machines: directly to IBT089, FZJ network only -->
+  <!-- jobs from own machines: directly to the cluster, institute network only -->
   <path class="job" d="M880,104 L880,367" marker-end="url(#a-job)"/>
-  <text x="872" y="126" text-anchor="end" class="s" fill="#8e44ad">FZJ network only, https</text>
+  <text x="872" y="126" text-anchor="end" class="s" fill="#8e44ad">institute network only, https</text>
   <text x="872" y="200" text-anchor="end" class="s" fill="#8e44ad">port 30084</text>
   <text x="872" y="216" text-anchor="end" class="s" fill="#8e44ad">API token</text>
 
@@ -104,10 +104,10 @@
   <text x="880" y="423" text-anchor="middle" class="s">checks the token</text>
 
   <!-- Legend -->
-  <path class="web" d="M30,565 L65,565"/><text x="72" y="570" class="s">user interface (through Apache)</text>
-  <path class="login" d="M290,565 L325,565"/><text x="332" y="570" class="s">authentication (Keycloak)</text>
-  <path class="job" d="M520,565 L555,565"/><text x="562" y="570" class="s">jobs (straight to IBT089)</text>
-  <rect x="735" y="554" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
-  <text x="779" y="570" class="s">dashed: planned</text>
+  <path class="web" d="M30,565 L65,565"/><text x="72" y="570" class="s">user interface (through the reverse proxy)</text>
+  <path class="login" d="M335,565 L370,565"/><text x="377" y="570" class="s">authentication (Keycloak)</text>
+  <path class="job" d="M555,565 L590,565"/><text x="597" y="570" class="s">jobs (straight to the cluster)</text>
+  <rect x="790" y="554" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
+  <text x="834" y="570" class="s">dashed: planned</text>
   <text x="975" y="592" text-anchor="end" class="s" font-size="11">As of 2026-12-02</text>
 </svg>

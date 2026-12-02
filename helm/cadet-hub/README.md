@@ -10,26 +10,26 @@ CADET-Hub on Kubernetes. The chart wraps [Zero to JupyterHub](https://z2jh.jupyt
 
 ## Overview
 
-Dashed parts are planned. The pictures are in [`docs/`](../../docs/); keep them up to date when the chart changes.
+Dashed parts are planned. The pictures are in [`docs/`](../../docs/); keep them up to date when the chart changes. (The version with the FZJ servers is in the wiki of CADET-Project-Management, page *CADET-Hub on Kubernetes*.)
 
 ### How requests get in
 
-![How requests get in: the browser through Apache to the proxy and Keycloak on IBT089; own machines in the FZJ network straight to the job service](../../docs/cadet-hub-paths.svg)
+![How requests get in: the browser through a reverse proxy to the hub's proxy and Keycloak; own machines in the institute network straight to the job service](../../docs/cadet-hub-paths.svg)
 
-Two ways in, both to IBT089:
+Two ways in, both to the cluster:
 
-- **Through Apache on ibt761** (from anywhere): Apache holds the TLS certificate for the hub's address and is the only part reachable from outside the institute network. It doesn't check anything; it only sorts by path:
-  - **`/auth`** goes to Keycloak (port 30083): authentication, only used by the browser.
-  - **Everything else** goes to the proxy (port 30082): the user interface, i.e. hub pages (`/hub`), the JupyterLab servers (`/user/<name>`) and the service pages (`/services/user-management`, `/services/maintenance`).
-- **Jobs from own machines (planned): straight to IBT089, FZJ network only.** The client connects to the job service's own port (30084) with https and an API token (created once on `/hub/token`, with expiry, only valid for the job service); the job service checks it with the hub. It doesn't go through Apache, so the job API can't be reached from the internet, and Keycloak isn't involved. Jobs from JupyterLab reach the job service inside the cluster.
+- **Through a reverse proxy** (e.g. Apache; from anywhere): it holds the TLS certificate for the hub's address and is the only part reachable from outside the institute network. It doesn't check anything; it only sorts by path:
+  - **`/auth`** goes to Keycloak (NodePort 30083): authentication, only used by the browser.
+  - **Everything else** goes to the hub's proxy (NodePort 30082): the user interface, i.e. hub pages (`/hub`), the JupyterLab servers (`/user/<name>`) and the service pages (`/services/user-management`, `/services/maintenance`).
+- **Jobs from own machines (planned): straight to the cluster, institute network only.** The client connects to the job service's own port (30084) with https and an API token (created once on `/hub/token`, with expiry, only valid for the job service); the job service checks it with the hub. It doesn't go through the reverse proxy, so the job API can't be reached from the internet, and Keycloak isn't involved. Jobs from JupyterLab reach the job service inside the cluster.
 
 ### Two levels of resource allocation
 
-![Level 1: servers placed where there is room; Level 2: jobs in a queue; both share the machine](../../docs/cadet-hub-levels.svg)
+![Level 1: servers placed where there is room; Level 2: jobs in a queue; both share the cluster](../../docs/cadet-hub-levels.svg)
 
-- **Level 1, servers:** a user's whole JupyterLab environment. Sizes per group (Standard 0.5 CPU / 2 GB guaranteed, up to 2 CPU / 8 GB; Optimization 2 / 8 GB guaranteed, up to 16 / 64 GB), a quota per group for the large size, large servers stop after 4 h without activity. See [Server sizes](#server-sizes).
-- **Level 2, jobs (planned):** a script with its input folder, sent from JupyterLab or an own machine (`cadet-hub-jobs submit`), waits in its group's queue, runs, and returns its output folder. Group `cadet` only for now, up to 32 cores / 160 GB, maximum runtime per job, results kept for a limited time.
-- **Independent:** either level can be switched off without the other. They only share the machines; servers come first, jobs may borrow capacity servers leave idle.
+- **Level 1, servers:** a user's whole JupyterLab environment. Sizes per group, a quota per group for large sizes, large servers stop sooner when idle. See [Server sizes](#server-sizes).
+- **Level 2, jobs (planned):** a script with its input folder, sent from JupyterLab or an own machine (`cadet-hub-jobs submit`), waits in its group's queue, runs, and returns its output folder. Which groups, their quotas, the maximum runtime and how long results are kept are set in the values.
+- **Independent:** either level can be switched off without the other. They only share the cluster's capacity; servers come first, jobs may borrow capacity servers leave idle.
 
 ### Terms
 
@@ -37,7 +37,7 @@ Two ways in, both to IBT089:
 |---|---|
 | **Pod** | The smallest thing Kubernetes runs: one or a few containers on one machine. Disposable: a restart replaces it with a new one. |
 | **Volume** | Storage attached to a pod. It survives the pod: home folders (`claim-<user>`), the Keycloak database, job data. |
-| **Node** | One machine in the cluster (today IBT089). A pod runs on one node and doesn't move while it runs; its next start may be on another node. |
+| **Node** | One machine in the cluster. A pod runs on one node and doesn't move while it runs; its next start may be on another node. |
 | **Namespace** | A named area of the cluster that groups pods, permissions and quotas (`cadet-hub`, later `cadet-hub-jobs`). |
 | **Guarantee / limit** | Resources reserved for a pod / the most it may use when the node has room. |
 | **Label** | A tag on a pod, e.g. `cadet-hub/size` and `cadet-hub/quota-group`, which the hub counts for quotas. |
