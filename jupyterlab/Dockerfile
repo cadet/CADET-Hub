@@ -1,7 +1,8 @@
 # Build stage: the JupyterLab extension cadet-maintenance-notice (shows maintenance planned on the
 # hub's maintenance page as a notification). Needs Node.js, which the image below does not get.
 FROM quay.io/jupyter/scipy-notebook:lab-4.6.4 AS cadet-labextension
-RUN mamba install -y -n base -c conda-forge 'jupyterlab=4.6.4' 'nodejs=20' && mamba clean --all -f -y
+# JupyterLab 4.6's extension builder (jupyter-builder) needs Node.js 22 or newer
+RUN mamba install -y -n base -c conda-forge 'jupyterlab=4.6.4' 'nodejs=22' && mamba clean --all -f -y
 COPY --chown=${NB_UID}:${NB_GID} cadet-maintenance-notice /tmp/cadet-maintenance-notice
 WORKDIR /tmp/cadet-maintenance-notice
 RUN jlpm install && jlpm build
