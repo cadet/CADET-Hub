@@ -5,6 +5,9 @@
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
     </marker>
+    <marker id="arrow-web" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fd1"/></marker>
+    <marker id="arrow-login" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e07b00"/></marker>
+    <marker id="arrow-job" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8e44ad"/></marker>
     <style>
       .t { font-weight: 700; }
       .s { font-size: 11px; fill: #444; }
@@ -14,6 +17,9 @@
       .ext { fill: #f2f2f2; stroke: #777; stroke-width: 1.5; }
       .plan { stroke-dasharray: 6 4; }
       .line { stroke: #555; stroke-width: 1.5; fill: none; }
+      .web { stroke: #1f6fd1; stroke-width: 2.5; fill: none; }
+      .login { stroke: #e07b00; stroke-width: 2.5; fill: none; }
+      .job { stroke: #8e44ad; stroke-width: 2.5; fill: none; stroke-dasharray: 7 4; }
     </style>
   </defs>
   <rect width="1200" height="1110" fill="#ffffff"/>
@@ -26,15 +32,16 @@
   <rect class="ext plan" x="880" y="30" width="250" height="60" rx="8"/>
   <text x="1005" y="55" text-anchor="middle" class="t">Own machine (laptop)</text>
   <text x="1005" y="74" text-anchor="middle" class="s">client cadet-hub-jobs (planned, level 2)</text>
-  <text x="800" y="52" text-anchor="middle" class="s">API token</text>
-  <text x="800" y="84" text-anchor="middle" class="s">no Keycloak</text>
+  <text x="800" y="50" text-anchor="middle" class="s" fill="#8e44ad">jobs: API token</text>
+  <text x="800" y="80" text-anchor="middle" class="s" fill="#8e44ad">never via Keycloak</text>
 
   <rect class="ext" x="400" y="30" width="320" height="60" rx="8"/>
   <text x="560" y="55" text-anchor="middle" class="t">Apache on ibt761 · jupyter2.cadet-web.de</text>
   <text x="560" y="74" text-anchor="middle" class="s">the only entrance: TLS, sorts requests by path</text>
 
-  <path class="line" d="M220,60 L398,60" marker-end="url(#arrow)"/>
-  <path class="line plan" d="M878,60 L722,60" marker-end="url(#arrow)"/>
+  <path class="web" d="M220,54 L397,54" marker-end="url(#arrow-web)"/>
+  <path class="login" d="M220,68 L397,68" marker-end="url(#arrow-login)"/>
+  <path class="job" d="M878,60 L723,60" marker-end="url(#arrow-job)"/>
 
   <!-- Cluster -->
   <rect x="20" y="130" width="1160" height="665" rx="12" fill="#fafafa" stroke="#333" stroke-width="2"/>
@@ -81,12 +88,15 @@
   <text x="842" y="263" text-anchor="middle" class="t">maintenance</text>
   <text x="842" y="281" text-anchor="middle" class="s">restart, stop servers</text>
 
-  <path class="line" d="M480,90 L480,108 L140,108 L140,238" marker-end="url(#arrow)"/>
-  <path class="line" d="M640,90 L640,116 L420,116 L420,238" marker-end="url(#arrow)"/>
-  <text x="148" y="150" class="s">everything else: /hub, /user</text>
-  <text x="148" y="164" class="s">(JupyterLab), /services (incl. jobs)</text>
-  <text x="428" y="150" class="s">/auth: browser</text>
-  <text x="428" y="164" class="s">login only</text>
+  <path class="web" d="M470,90 L470,104 L125,104 L125,237" marker-end="url(#arrow-web)"/>
+  <path class="job" d="M500,90 L500,112 L160,112 L160,237" marker-end="url(#arrow-job)"/>
+  <path class="login" d="M640,90 L640,120 L420,120 L420,237" marker-end="url(#arrow-login)"/>
+  <text x="119" y="150" text-anchor="end" class="s" fill="#1f6fd1">/hub, /user:</text>
+  <text x="119" y="164" text-anchor="end" class="s" fill="#1f6fd1">pages, JupyterLab</text>
+  <text x="167" y="150" class="s" fill="#8e44ad">/services/jobs:</text>
+  <text x="167" y="164" class="s" fill="#8e44ad">jobs</text>
+  <text x="428" y="150" class="s" fill="#e07b00">/auth: login,</text>
+  <text x="428" y="164" class="s" fill="#e07b00">browser only</text>
 
   <!-- Level 1 -->
   <rect x="70" y="312" width="840" height="215" rx="8" fill="#eef7ee" stroke="#4a9a4a" stroke-width="1.2"/>
@@ -151,9 +161,9 @@
   <text x="817" y="665" text-anchor="middle" class="s">no access to hub or home folders</text>
 
   <!-- jobs: from the proxy straight to the job service (token checked by the hub) -->
-  <path class="line plan" d="M90,298 L90,306 L62,306 L62,642 L73,642" marker-end="url(#arrow)"/>
-  <path class="line plan" d="M265,642 L298,642" marker-end="url(#arrow)"/>
-  <path class="line plan" d="M490,642 L523,642" marker-end="url(#arrow)"/>
+  <path class="job" d="M90,298 L90,306 L62,306 L62,642 L72,642" marker-end="url(#arrow-job)"/>
+  <path class="job" d="M265,642 L297,642" marker-end="url(#arrow-job)"/>
+  <path class="job" d="M490,642 L522,642" marker-end="url(#arrow-job)"/>
 
   <g>
     <path class="vol plan" d="M80,700 v44 a90,8 0 0 0 180,0 v-44"/>
@@ -189,5 +199,8 @@
   <text x="273" y="1066" class="s">outside or other software</text>
   <rect x="440" y="1050" width="40" height="22" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
   <text x="488" y="1066" class="s">dashed: planned</text>
-  <text x="1180" y="1066" text-anchor="end" class="s">As of 2026-12-02 · docs/cadet-hub-overview.svg</text>
+  <path class="web" d="M620,1061 L655,1061"/><text x="662" y="1066" class="s">pages, JupyterLab</text>
+  <path class="login" d="M770,1061 L805,1061"/><text x="812" y="1066" class="s">login</text>
+  <path class="job" d="M858,1061 L893,1061"/><text x="900" y="1066" class="s">jobs</text>
+  <text x="1180" y="1090" text-anchor="end" class="s">As of 2026-12-02 · docs/cadet-hub-overview.svg</text>
 </svg>
