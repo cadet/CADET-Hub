@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" width="1000" height="540" font-family="Helvetica, Arial, sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 605" width="1000" height="605" font-family="Helvetica, Arial, sans-serif" font-size="13">
   <!-- CADET-Hub: how requests get in. Keep up to date with the chart (helm/cadet-hub); dashed = planned. -->
   <title>CADET-Hub: how requests get in</title>
   <defs>
@@ -17,92 +17,97 @@
       .job { stroke: #8e44ad; stroke-width: 2.5; fill: none; stroke-dasharray: 7 4; }
     </style>
   </defs>
-  <rect width="1000" height="540" fill="#ffffff"/>
+  <rect width="1000" height="605" fill="#ffffff"/>
 
-  <!-- Outside -->
-  <rect class="ext" x="30" y="30" width="200" height="64" rx="8"/>
-  <text x="36" y="43" class="tag" fill="#666">OUTSIDE</text>
-  <text x="130" y="64" text-anchor="middle" class="t">Browser</text>
-  <text x="130" y="83" text-anchor="middle" class="s">users, admins</text>
+  <!-- FZJ intranet -->
+  <rect x="265" y="12" width="725" height="528" rx="14" fill="#f4f8fb" stroke="#7a9bb5" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <text x="280" y="30" class="tag" fill="#4d7491" font-size="11">FZJ INTRANET</text>
 
-  <rect class="ext" x="380" y="30" width="240" height="64" rx="8"/>
-  <text x="386" y="43" class="tag" fill="#666">OUTSIDE</text>
-  <text x="500" y="64" text-anchor="middle" class="t">Apache (ibt761)</text>
-  <text x="500" y="83" text-anchor="middle" class="s">the only entrance, https</text>
+  <!-- Outside the cluster -->
+  <rect class="ext" x="30" y="40" width="200" height="64" rx="8"/>
+  <text x="36" y="53" class="tag" fill="#666">ANYWHERE</text>
+  <text x="130" y="74" text-anchor="middle" class="t">Browser</text>
+  <text x="130" y="93" text-anchor="middle" class="s">users, admins</text>
 
-  <rect class="ext plan" x="770" y="30" width="200" height="64" rx="8"/>
-  <text x="776" y="43" class="tag" fill="#666">OUTSIDE</text>
-  <text x="870" y="64" text-anchor="middle" class="t">Own machine</text>
-  <text x="870" y="83" text-anchor="middle" class="s">cadet-hub-jobs client</text>
+  <rect class="ext" x="300" y="40" width="240" height="64" rx="8"/>
+  <text x="306" y="53" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
+  <text x="420" y="74" text-anchor="middle" class="t">Apache (ibt761)</text>
+  <text x="420" y="93" text-anchor="middle" class="s">entrance from outside, https</text>
 
-  <path class="web" d="M230,52 L377,52" marker-end="url(#a-web)"/>
-  <text x="304" y="44" text-anchor="middle" class="s" fill="#1f6fd1">user interface</text>
-  <path class="login" d="M230,74 L377,74" marker-end="url(#a-login)"/>
-  <text x="304" y="91" text-anchor="middle" class="s" fill="#e07b00">logging in</text>
-  <path class="job" d="M770,62 L623,62" marker-end="url(#a-job)"/>
-  <text x="695" y="54" text-anchor="middle" class="s" fill="#8e44ad">jobs, API token</text>
-  <text x="695" y="81" text-anchor="middle" class="s" fill="#8e44ad">never via Keycloak</text>
+  <rect class="ext plan" x="770" y="40" width="200" height="64" rx="8"/>
+  <text x="776" y="53" class="tag" fill="#666">OUTSIDE THE CLUSTER</text>
+  <text x="870" y="74" text-anchor="middle" class="t">Own machine</text>
+  <text x="870" y="93" text-anchor="middle" class="s">cadet-hub-jobs client</text>
 
-  <!-- Cluster -->
-  <rect x="20" y="130" width="960" height="340" rx="12" fill="#fafafa" stroke="#333" stroke-width="2"/>
-  <text x="40" y="458" class="t">Kubernetes cluster · namespace cadet-hub</text>
+  <path class="web" d="M230,62 L297,62" marker-end="url(#a-web)"/>
+  <path class="login" d="M230,84 L297,84" marker-end="url(#a-login)"/>
+
+  <!-- IBT089 -->
+  <rect x="280" y="140" width="695" height="385" rx="12" fill="#fafafa" stroke="#333" stroke-width="2"/>
+  <text x="296" y="512" class="t">IBT089</text>
+  <text x="358" y="512" class="s">Kubernetes cluster (k3s, one node) · namespace cadet-hub</text>
 
   <!-- Apache sorts by path -->
-  <path class="web" d="M430,94 L430,160 L145,160 L145,227" marker-end="url(#a-web)"/>
-  <path class="job" d="M470,94 L470,175 L190,175 L190,227" marker-end="url(#a-job)"/>
-  <path class="login" d="M590,94 L590,160 L850,160 L850,227" marker-end="url(#a-login)"/>
-  <text x="862" y="200" class="s" fill="#e07b00">/auth</text>
-  <text x="300" y="153" text-anchor="middle" class="s" fill="#1f6fd1">/hub, /user, /services</text>
-  <text x="330" y="192" text-anchor="middle" class="s" fill="#8e44ad">/services/jobs</text>
+  <path class="web" d="M385,104 L385,227" marker-end="url(#a-web)"/>
+  <text x="378" y="190" text-anchor="end" class="s" fill="#1f6fd1">port 30082</text>
+  <path class="login" d="M500,104 L500,170 L680,170 L680,227" marker-end="url(#a-login)"/>
+  <text x="688" y="205" class="s" fill="#e07b00">/auth, port 30083</text>
 
-  <rect class="pod" x="60" y="230" width="170" height="64" rx="6"/>
-  <text x="66" y="243" class="tag" fill="#3b6fd8">POD</text>
-  <text x="145" y="264" text-anchor="middle" class="t">proxy</text>
-  <text x="145" y="283" text-anchor="middle" class="s">passes requests on</text>
+  <!-- jobs from own machines: directly to IBT089, intranet only -->
+  <path class="job" d="M880,104 L880,367" marker-end="url(#a-job)"/>
+  <text x="872" y="126" text-anchor="end" class="s" fill="#8e44ad">intranet only, https</text>
+  <text x="872" y="200" text-anchor="end" class="s" fill="#8e44ad">port 30084</text>
+  <text x="872" y="216" text-anchor="end" class="s" fill="#8e44ad">API token</text>
 
-  <rect class="pod" x="760" y="230" width="180" height="64" rx="6"/>
-  <text x="766" y="243" class="tag" fill="#3b6fd8">POD</text>
-  <text x="850" y="264" text-anchor="middle" class="t">Keycloak</text>
-  <text x="850" y="283" text-anchor="middle" class="s">login, + database pod</text>
+  <rect class="pod" x="300" y="230" width="170" height="64" rx="6"/>
+  <text x="306" y="243" class="tag" fill="#3b6fd8">POD</text>
+  <text x="385" y="264" text-anchor="middle" class="t">proxy</text>
+  <text x="385" y="283" text-anchor="middle" class="s">passes requests on</text>
+
+  <rect class="pod" x="600" y="230" width="160" height="64" rx="6"/>
+  <text x="606" y="243" class="tag" fill="#3b6fd8">POD</text>
+  <text x="680" y="264" text-anchor="middle" class="t">Keycloak</text>
+  <text x="680" y="283" text-anchor="middle" class="s">authentication</text>
 
   <!-- Level 1 and level 2 (second picture: cadet-hub-levels.svg) -->
-  <rect x="380" y="358" width="190" height="100" rx="8" fill="#eef7ee" stroke="#4a9a4a" stroke-width="1.5"/>
-  <text x="475" y="452" text-anchor="middle" class="tag" fill="#2e7d32" font-size="11">LEVEL 1 · SERVERS</text>
-  <rect x="590" y="358" width="200" height="100" rx="8" fill="#f7f1fb" stroke="#8e44ad" stroke-width="1.5" class="plan"/>
-  <text x="690" y="452" text-anchor="middle" class="tag" fill="#6c3483" font-size="11">LEVEL 2 · JOBS (PLANNED)</text>
+  <rect x="605" y="358" width="160" height="100" rx="8" fill="#eef7ee" stroke="#4a9a4a" stroke-width="1.5"/>
+  <text x="685" y="452" text-anchor="middle" class="tag" fill="#2e7d32" font-size="11">LEVEL 1 · SERVERS</text>
+  <rect x="795" y="358" width="170" height="100" rx="8" fill="#f7f1fb" stroke="#8e44ad" stroke-width="1.5" class="plan"/>
+  <text x="880" y="452" text-anchor="middle" class="tag" fill="#6c3483" font-size="11">LEVEL 2 · JOBS (PLANNED)</text>
 
   <!-- proxy fans out -->
-  <path class="web" d="M145,294 L145,330 M115,330 L475,330 M115,330 L115,367 M290,330 L290,367 M475,330 L475,367" />
-  <path class="web" d="M115,360 L115,367" marker-end="url(#a-web)"/>
-  <path class="web" d="M290,360 L290,367" marker-end="url(#a-web)"/>
-  <path class="web" d="M475,360 L475,367" marker-end="url(#a-web)"/>
-  <path class="job" d="M230,262 L690,262 L690,367" marker-end="url(#a-job)"/>
+  <path class="web" d="M385,294 L385,330 M365,330 L685,330 M365,330 L365,360 M525,330 L525,360 M685,330 L685,360"/>
+  <path class="web" d="M365,360 L365,367" marker-end="url(#a-web)"/>
+  <path class="web" d="M525,360 L525,367" marker-end="url(#a-web)"/>
+  <path class="web" d="M685,360 L685,367" marker-end="url(#a-web)"/>
+  <!-- jobs from JupyterLab: inside the cluster -->
+  <path class="job" d="M755,402 L803,402" marker-end="url(#a-job)"/>
 
-  <rect class="pod" x="40" y="370" width="150" height="64" rx="6"/>
-  <text x="46" y="383" class="tag" fill="#3b6fd8">POD</text>
-  <text x="115" y="404" text-anchor="middle" class="t">hub</text>
-  <text x="115" y="423" text-anchor="middle" class="s">JupyterHub</text>
+  <rect class="pod" x="300" y="370" width="130" height="64" rx="6"/>
+  <text x="306" y="383" class="tag" fill="#3b6fd8">POD</text>
+  <text x="365" y="404" text-anchor="middle" class="t">hub</text>
+  <text x="365" y="423" text-anchor="middle" class="s">JupyterHub</text>
 
-  <rect class="pod" x="205" y="370" width="170" height="64" rx="6"/>
-  <text x="211" y="383" class="tag" fill="#3b6fd8">PODS</text>
-  <text x="290" y="404" text-anchor="middle" class="t">service pages</text>
-  <text x="290" y="423" text-anchor="middle" class="s">users, maintenance</text>
+  <rect class="pod" x="445" y="370" width="160" height="64" rx="6"/>
+  <text x="451" y="383" class="tag" fill="#3b6fd8">PODS</text>
+  <text x="525" y="404" text-anchor="middle" class="t">service pages</text>
+  <text x="525" y="423" text-anchor="middle" class="s">users, maintenance</text>
 
-  <rect class="pod" x="390" y="370" width="170" height="64" rx="6"/>
-  <text x="396" y="383" class="tag" fill="#3b6fd8">PODS</text>
-  <text x="475" y="404" text-anchor="middle" class="t">JupyterLab</text>
-  <text x="475" y="423" text-anchor="middle" class="s">one per user</text>
+  <rect class="pod" x="615" y="370" width="140" height="64" rx="6"/>
+  <text x="621" y="383" class="tag" fill="#3b6fd8">PODS</text>
+  <text x="685" y="404" text-anchor="middle" class="t">JupyterLab</text>
+  <text x="685" y="423" text-anchor="middle" class="s">one per user</text>
 
-  <rect class="pod plan" x="600" y="370" width="180" height="64" rx="6"/>
-  <text x="606" y="383" class="tag" fill="#3b6fd8">POD</text>
-  <text x="690" y="404" text-anchor="middle" class="t">job service</text>
-  <text x="690" y="423" text-anchor="middle" class="s">checks the token</text>
+  <rect class="pod plan" x="806" y="370" width="148" height="64" rx="6"/>
+  <text x="812" y="383" class="tag" fill="#3b6fd8">POD</text>
+  <text x="880" y="404" text-anchor="middle" class="t">job service</text>
+  <text x="880" y="423" text-anchor="middle" class="s">checks the token</text>
 
   <!-- Legend -->
-  <path class="web" d="M30,505 L65,505"/><text x="72" y="510" class="s">user interface: hub pages and JupyterLab</text>
-  <path class="login" d="M345,505 L380,505"/><text x="387" y="510" class="s">logging in (Keycloak)</text>
-  <path class="job" d="M545,505 L580,505"/><text x="587" y="510" class="s">jobs</text>
-  <rect x="645" y="494" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
-  <text x="689" y="510" class="s">dashed: planned</text>
-  <text x="970" y="510" text-anchor="end" class="s">As of 2026-12-02</text>
+  <path class="web" d="M30,565 L65,565"/><text x="72" y="570" class="s">user interface (through Apache)</text>
+  <path class="login" d="M290,565 L325,565"/><text x="332" y="570" class="s">authentication (Keycloak)</text>
+  <path class="job" d="M520,565 L555,565"/><text x="562" y="570" class="s">jobs (straight to IBT089)</text>
+  <rect x="735" y="554" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
+  <text x="779" y="570" class="s">dashed: planned</text>
+  <text x="975" y="592" text-anchor="end" class="s" font-size="11">As of 2026-12-02</text>
 </svg>
