@@ -1,21 +1,23 @@
 /*
- * CADET-Hub: maintenance planned on the hub's maintenance page (Services -> Maintenance) shown as
- * a JupyterLab notification, so people working in JupyterLab see it too.
+ * CADET-Hub: maintenance planned on the hub's maintenance page (Services -> Maintenance) shown in
+ * JupyterLab, so people working in JupyterLab see it too.
  *
  * Every 30 s, reads <hub base>/services/maintenance/status.json (the same file the banner on the
  * hub pages reads; it needs no login). While something is planned:
- * - a warning notification with the time ("in 14 min (at 18:00)") and a "Details" button for the
- *   full message; the time is updated
- * - in the last minute, an extra error notification, even if the first one was closed
- * - when the plan is cancelled or done, the notifications disappear
- * Without a maintenance page (e.g. the old Docker Compose hub), the file is missing and nothing is
- * shown.
+ * - a coloured badge in JupyterLab's top bar with a countdown ("Maintenance in 9 min"), yellow,
+ *   red in the last minute; clicking it shows the full message
+ * - a dialog when the plan first appears, once per plan
+ * - in the last minute, another dialog ("please save your work now")
+ * - notifications (bottom right, and the bell in the status bar)
+ * When the plan is cancelled or done, all of it disappears. Without a maintenance page (e.g. the
+ * old Docker Compose hub), the file is missing and nothing is shown.
  */
 import { Dialog, Notification, showDialog } from "@jupyterlab/apputils";
 import { PageConfig, URLExt } from "@jupyterlab/coreutils";
+import { Widget } from "@lumino/widgets";
 
 const POLL_MS = 30 * 1000;
-const TICK_MS = 15 * 1000;
+const TICK_MS = 5 * 1000;
 const FINAL_SECONDS = 60;
 
 function statusUrl() {
@@ -32,79 +34,121 @@ function secondsLeft(plan) {
   return Math.round(plan.at - Date.now() / 1000);
 }
 
-function when(plan) {
+function clock(plan) {
+  return new Date(plan.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function inTime(plan) {
   const s = secondsLeft(plan);
-  const at = new Date(plan.at * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   if (s > 90) {
-    return `in ${Math.round(s / 60)} min (at ${at})`;
+    return `in ${Math.round(s / 60)} min`;
   }
   return s > 0 ? `in ${s} s` : "now";
+}
+
+function when(plan) {
+  return secondsLeft(plan) > 90 ? `${inTime(plan)} (at ${clock(plan)})` : inTime(plan);
 }
 
 function headline(plan) {
   return `CADET-Hub maintenance: ${plan.label} ${when(plan)}.`;
 }
 
-function actions(plan) {
-  return [
-    {
-      label: "Details",
-      caption: "Show the full message",
-      callback: (event) => {
-        event.preventDefault(); // keep the notification
-        showDialog({
-          title: `${plan.label} ${when(plan)}`,
-          body: plan.message,
-          buttons: [Dialog.okButton()],
-        });
-      },
-    },
-  ];
+function details(plan, final) {
+  const body = document.createElement("div");
+  const message = document.createElement("p");
+  message.textContent = plan.message;
+  body.appendChild(message);
+  if (final) {
+    const save = document.createElement("p");
+    save.style.fontWeight = "bold";
+    save.textContent = "Please save your work now.";
+    body.appendChild(save);
+  }
+  return showDialog({
+    title: `${plan.label} ${when(plan)}`,
+    body: new Widget({ node: body }),
+    buttons: [Dialog.okButton({ label: "OK" })],
+  });
+}
+
+/** Badge in the top bar; hidden while nothing is planned. */
+class Badge extends Widget {
+  constructor(onClick) {
+    super({ node: document.createElement("button") });
+    this.id = "cadet-maintenance-badge";
+    this.addClass("jp-cadet-maintenance-badge");
+    Object.assign(this.node.style, {
+      alignSelf: "center",
+      margin: "0 8px",
+      padding: "2px 10px",
+      border: "none",
+      borderRadius: "12px",
+      fontWeight: "600",
+      fontSize: "var(--jp-ui-font-size1)",
+      cursor: "pointer",
+      whiteSpace: "nowrap",
+    });
+    this.node.title = "CADET-Hub maintenance: click for details";
+    this.node.addEventListener("click", onClick);
+    this.hide();
+  }
+
+  show_(plan) {
+    const final = secondsLeft(plan) <= FINAL_SECONDS;
+    this.node.textContent = `⚠ Maintenance ${inTime(plan)}`;
+    this.node.style.background = final ? "var(--jp-error-color1)" : "var(--jp-warn-color1)";
+    this.node.style.color = "white";
+    this.show();
+  }
 }
 
 const plugin = {
   id: "cadet-maintenance-notice:plugin",
   description: "Shows maintenance planned on the CADET-Hub maintenance page",
   autoStart: true,
-  activate: () => {
+  activate: (app) => {
     const url = statusUrl();
     if (!url) {
       return;
     }
     let plan = null;
-    let key = null; // identifies a plan; a new or changed plan gets new notifications
+    let key = null; // identifies a plan; a new or changed plan starts over
     let warningId = null;
     let finalId = null;
+    let finalDialogShown = false;
 
-    function dismissAll() {
+    const badge = new Badge(() => plan && details(plan, secondsLeft(plan) <= FINAL_SECONDS));
+    app.shell.add(badge, "top", { rank: 1000 });
+
+    function clear() {
       for (const id of [warningId, finalId]) {
         if (id) {
           Notification.dismiss(id);
         }
       }
       warningId = finalId = null;
+      finalDialogShown = false;
+      badge.hide();
     }
 
     function render() {
       if (!plan) {
         return;
       }
+      badge.show_(plan);
+      const final = secondsLeft(plan) <= FINAL_SECONDS;
       if (warningId) {
         Notification.update({
           id: warningId,
           message: headline(plan),
           type: "warning",
           autoClose: false,
-          actions: actions(plan),
         });
       }
-      if (!finalId && secondsLeft(plan) <= FINAL_SECONDS) {
+      if (final && !finalId) {
         finalId = Notification.error(headline(plan) + " Please save your work now.", {
           autoClose: false,
-          actions: actions(plan),
         });
       } else if (finalId) {
         Notification.update({
@@ -112,8 +156,11 @@ const plugin = {
           message: headline(plan) + " Please save your work now.",
           type: "error",
           autoClose: false,
-          actions: actions(plan),
         });
+      }
+      if (final && !finalDialogShown) {
+        finalDialogShown = true;
+        details(plan, true);
       }
     }
 
@@ -127,14 +174,14 @@ const plugin = {
       }
       const nextKey = next ? `${next.at}|${next.label}|${next.message}` : null;
       if (nextKey !== key) {
-        dismissAll();
+        clear();
         plan = next;
         key = nextKey;
         if (plan) {
-          warningId = Notification.warning(headline(plan), {
-            autoClose: false,
-            actions: actions(plan),
-          });
+          warningId = Notification.warning(headline(plan), { autoClose: false });
+          if (secondsLeft(plan) > FINAL_SECONDS) {
+            details(plan, false); // once per plan; the final minute has its own dialog
+          }
         }
       }
       render();

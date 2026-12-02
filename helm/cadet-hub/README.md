@@ -225,9 +225,10 @@ At `<publicUrl>/services/maintenance/`, in the hub under *Services → Maintenan
 
 - **When:** in N minutes (a number field, 0 = now, up to 7 days), or at a time. Until then, **every hub page shows a banner with a countdown** and the message (a standard text per action, or your own). Admins can cancel a planned restart; a log shows who did what.
 - **Inside JupyterLab:** the JupyterLab image contains a small extension (`jupyterlab/cadet-maintenance-notice`) that checks every 30 seconds and shows a **JupyterLab notification**:
-  - a warning with the time ("in 14 min (at 18:00)") and a *Details* button for the full message;
-  - in the last minute, an extra red one;
-  - it disappears when the plan is cancelled.
+  - a badge in JupyterLab's top bar with a countdown ("⚠ Maintenance in 9 min"), red in the last minute; clicking it shows the message;
+  - a dialog with the message when the plan first appears, and another one in the last minute ("please save your work now");
+  - notifications at the bottom right (and the bell in the status bar);
+  - all of it disappears when the plan is cancelled.
 
   It needs an image built after 2026-12-02; servers started from an older image don't show it.
 - **Planned restarts are kept in the page's memory.** If its pod restarts, they're dropped.
