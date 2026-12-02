@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 540" width="1000" height="540" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <!-- CADET-Hub: how requests get in. Keep up to date with the chart (helm/cadet-hub); dashed = planned. -->
+  <title>CADET-Hub: how requests get in</title>
+  <defs>
+    <marker id="a-web" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fd1"/></marker>
+    <marker id="a-login" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e07b00"/></marker>
+    <marker id="a-job" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8e44ad"/></marker>
+    <style>
+      .t { font-size: 15px; font-weight: 700; }
+      .s { font-size: 13px; fill: #444; }
+      .tag { font-size: 10px; font-weight: 700; letter-spacing: .05em; }
+      .pod { fill: #e8f0fe; stroke: #3b6fd8; stroke-width: 1.5; }
+      .ext { fill: #f2f2f2; stroke: #777; stroke-width: 1.5; }
+      .plan { stroke-dasharray: 6 4; }
+      .web { stroke: #1f6fd1; stroke-width: 2.5; fill: none; }
+      .login { stroke: #e07b00; stroke-width: 2.5; fill: none; }
+      .job { stroke: #8e44ad; stroke-width: 2.5; fill: none; stroke-dasharray: 7 4; }
+    </style>
+  </defs>
+  <rect width="1000" height="540" fill="#ffffff"/>
+
+  <!-- Outside -->
+  <rect class="ext" x="30" y="30" width="200" height="64" rx="8"/>
+  <text x="36" y="43" class="tag" fill="#666">OUTSIDE</text>
+  <text x="130" y="64" text-anchor="middle" class="t">Browser</text>
+  <text x="130" y="83" text-anchor="middle" class="s">users, admins</text>
+
+  <rect class="ext" x="380" y="30" width="240" height="64" rx="8"/>
+  <text x="386" y="43" class="tag" fill="#666">OUTSIDE</text>
+  <text x="500" y="64" text-anchor="middle" class="t">Apache (ibt761)</text>
+  <text x="500" y="83" text-anchor="middle" class="s">the only entrance, https</text>
+
+  <rect class="ext plan" x="770" y="30" width="200" height="64" rx="8"/>
+  <text x="776" y="43" class="tag" fill="#666">OUTSIDE</text>
+  <text x="870" y="64" text-anchor="middle" class="t">Own machine</text>
+  <text x="870" y="83" text-anchor="middle" class="s">cadet-hub-jobs client</text>
+
+  <path class="web" d="M230,52 L377,52" marker-end="url(#a-web)"/>
+  <text x="304" y="44" text-anchor="middle" class="s" fill="#1f6fd1">pages, JupyterLab</text>
+  <path class="login" d="M230,74 L377,74" marker-end="url(#a-login)"/>
+  <text x="304" y="91" text-anchor="middle" class="s" fill="#e07b00">login</text>
+  <path class="job" d="M770,62 L623,62" marker-end="url(#a-job)"/>
+  <text x="695" y="54" text-anchor="middle" class="s" fill="#8e44ad">jobs, API token</text>
+  <text x="695" y="81" text-anchor="middle" class="s" fill="#8e44ad">never via Keycloak</text>
+
+  <!-- Cluster -->
+  <rect x="20" y="130" width="960" height="340" rx="12" fill="#fafafa" stroke="#333" stroke-width="2"/>
+  <text x="40" y="458" class="t">Kubernetes cluster · namespace cadet-hub</text>
+
+  <!-- Apache sorts by path -->
+  <path class="web" d="M430,94 L430,160 L145,160 L145,227" marker-end="url(#a-web)"/>
+  <path class="job" d="M470,94 L470,175 L190,175 L190,227" marker-end="url(#a-job)"/>
+  <path class="login" d="M590,94 L590,160 L850,160 L850,227" marker-end="url(#a-login)"/>
+  <text x="862" y="200" class="s" fill="#e07b00">/auth</text>
+  <text x="300" y="153" text-anchor="middle" class="s" fill="#1f6fd1">/hub, /user, /services</text>
+  <text x="330" y="192" text-anchor="middle" class="s" fill="#8e44ad">/services/jobs</text>
+
+  <rect class="pod" x="60" y="230" width="170" height="64" rx="6"/>
+  <text x="66" y="243" class="tag" fill="#3b6fd8">POD</text>
+  <text x="145" y="264" text-anchor="middle" class="t">proxy</text>
+  <text x="145" y="283" text-anchor="middle" class="s">passes requests on</text>
+
+  <rect class="pod" x="760" y="230" width="180" height="64" rx="6"/>
+  <text x="766" y="243" class="tag" fill="#3b6fd8">POD</text>
+  <text x="850" y="264" text-anchor="middle" class="t">Keycloak</text>
+  <text x="850" y="283" text-anchor="middle" class="s">login, + database pod</text>
+
+  <!-- proxy fans out -->
+  <path class="web" d="M145,294 L145,330 M115,330 L475,330 M115,330 L115,367 M290,330 L290,367 M475,330 L475,367" />
+  <path class="web" d="M115,360 L115,367" marker-end="url(#a-web)"/>
+  <path class="web" d="M290,360 L290,367" marker-end="url(#a-web)"/>
+  <path class="web" d="M475,360 L475,367" marker-end="url(#a-web)"/>
+  <path class="job" d="M230,262 L690,262 L690,367" marker-end="url(#a-job)"/>
+
+  <rect class="pod" x="40" y="370" width="150" height="64" rx="6"/>
+  <text x="46" y="383" class="tag" fill="#3b6fd8">POD</text>
+  <text x="115" y="404" text-anchor="middle" class="t">hub</text>
+  <text x="115" y="423" text-anchor="middle" class="s">JupyterHub</text>
+
+  <rect class="pod" x="205" y="370" width="170" height="64" rx="6"/>
+  <text x="211" y="383" class="tag" fill="#3b6fd8">PODS</text>
+  <text x="290" y="404" text-anchor="middle" class="t">service pages</text>
+  <text x="290" y="423" text-anchor="middle" class="s">users, maintenance</text>
+
+  <rect class="pod" x="390" y="370" width="170" height="64" rx="6"/>
+  <text x="396" y="383" class="tag" fill="#3b6fd8">PODS</text>
+  <text x="475" y="404" text-anchor="middle" class="t">JupyterLab</text>
+  <text x="475" y="423" text-anchor="middle" class="s">one per user</text>
+
+  <rect class="pod plan" x="600" y="370" width="180" height="64" rx="6"/>
+  <text x="606" y="383" class="tag" fill="#3b6fd8">POD</text>
+  <text x="690" y="404" text-anchor="middle" class="t">job service</text>
+  <text x="690" y="423" text-anchor="middle" class="s">checks the token</text>
+
+  <!-- Legend -->
+  <path class="web" d="M30,505 L65,505"/><text x="72" y="510" class="s">pages, JupyterLab</text>
+  <path class="login" d="M210,505 L245,505"/><text x="252" y="510" class="s">login</text>
+  <path class="job" d="M310,505 L345,505"/><text x="352" y="510" class="s">jobs</text>
+  <rect x="420" y="494" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
+  <text x="464" y="510" class="s">dashed: planned</text>
+  <text x="970" y="510" text-anchor="end" class="s">As of 2026-12-02</text>
+</svg>

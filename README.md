@@ -6,7 +6,9 @@ It can be accessed via `jupyter.cadet-web.de` and `ibt012.ibt.kfa-juelich.de:808
 ## Kubernetes (in development)
 A Helm chart for running CADET-Hub on Kubernetes, with server sizes per group and later login through Keycloak and several nodes, is being developed in [helm/cadet-hub](helm/cadet-hub/README.md). Until it replaces it, the Docker Compose setup described below is the production setup.
 
-![CADET-Hub on Kubernetes: overview of the parts and the two levels of resource allocation](docs/cadet-hub-overview.svg)
+![CADET-Hub on Kubernetes: how requests get in](docs/cadet-hub-paths.svg)
+
+More pictures and the terms (pod, volume, node, …): [helm/cadet-hub/README.md, Overview](helm/cadet-hub/README.md#overview).
 
 ## Prerequisites for setup
 JupyterHub and the JupyterLab instances that it spawns are deployed as Docker applications.
