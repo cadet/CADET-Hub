@@ -171,6 +171,9 @@ RUN "{CONDA_DIR}/envs/${env_name}/bin/pip" install --quiet --no-cache-dir \
 ```
 
 ### JupyterLab Extensions
+
+`cadet-maintenance-notice` (in `jupyterlab/cadet-maintenance-notice`, built in the first stage of the Dockerfile) shows maintenance planned on the Kubernetes setup's maintenance page as a JupyterLab notification. On this Docker Compose setup there is no maintenance page, and it shows nothing.
+
 The following JupyterLab extensions are installed:
 + jupyterlab-git
 + nbgitpuller

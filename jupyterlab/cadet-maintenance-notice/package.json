@@ -1,0 +1,26 @@
+{
+  "name": "cadet-maintenance-notice",
+  "version": "0.1.0",
+  "description": "CADET-Hub: show maintenance planned on the hub's maintenance page as a JupyterLab notification",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "lib/index.js",
+  "files": [
+    "lib/"
+  ],
+  "scripts": {
+    "build": "jupyter labextension build ."
+  },
+  "dependencies": {
+    "@jupyterlab/application": "^4.0.0",
+    "@jupyterlab/apputils": "^4.0.0",
+    "@jupyterlab/coreutils": "^6.0.0"
+  },
+  "devDependencies": {
+    "@jupyterlab/builder": "^4.0.0"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "labextension"
+  }
+}

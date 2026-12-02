@@ -1,3 +1,11 @@
+# Build stage: the JupyterLab extension cadet-maintenance-notice (shows maintenance planned on the
+# hub's maintenance page as a notification). Needs Node.js, which the image below does not get.
+FROM quay.io/jupyter/scipy-notebook:lab-4.6.4 AS cadet-labextension
+RUN mamba install -y -n base -c conda-forge 'jupyterlab=4.6.4' 'nodejs=20' && mamba clean --all -f -y
+COPY --chown=${NB_UID}:${NB_GID} cadet-maintenance-notice /tmp/cadet-maintenance-notice
+WORKDIR /tmp/cadet-maintenance-notice
+RUN jlpm install && jlpm build
+
 FROM quay.io/jupyter/scipy-notebook:lab-4.6.4
 
 RUN rm -rf ${HOME}/work
@@ -188,6 +196,10 @@ RUN mamba install -y -n base -c conda-forge \
 COPY --chmod=0755 workshop-update /usr/local/bin/workshop-update
 # Without --chmod, which would also apply to the created folder and make the files unreadable
 COPY jp_app_launcher_workshop.yml cadet-icon.svg /opt/workshop-launcher/
+
+# Maintenance notifications (built in the first stage). Near the end so changing it does not
+# rebuild the kernels.
+COPY --from=cadet-labextension /tmp/cadet-maintenance-notice/labextension ${CONDA_DIR}/share/jupyter/labextensions/cadet-maintenance-notice
 
 # Larger text while presenting with jupyterlab-slideshow; the CADET-Workshop section first in the
 # Launcher. At the end of the file so changing it does not rebuild the kernels. JupyterLab looks for
