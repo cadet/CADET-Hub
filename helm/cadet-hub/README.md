@@ -14,14 +14,14 @@ Dashed parts are planned. The pictures are in [`docs/`](../../docs/); keep them 
 
 ### How requests get in
 
-![How requests get in: the browser through Apache to the proxy and Keycloak on IBT089; own machines in the intranet straight to the job service](../../docs/cadet-hub-paths.svg)
+![How requests get in: the browser through Apache to the proxy and Keycloak on IBT089; own machines in the FZJ network straight to the job service](../../docs/cadet-hub-paths.svg)
 
 Two ways in, both to IBT089:
 
 - **Through Apache on ibt761** (from anywhere): Apache holds the TLS certificate for the hub's address and is the only part reachable from outside the institute network. It doesn't check anything; it only sorts by path:
   - **`/auth`** goes to Keycloak (port 30083): authentication, only used by the browser.
   - **Everything else** goes to the proxy (port 30082): the user interface, i.e. hub pages (`/hub`), the JupyterLab servers (`/user/<name>`) and the service pages (`/services/user-management`, `/services/maintenance`).
-- **Jobs from own machines (planned): straight to IBT089, intranet only.** The client connects to the job service's own port (30084) with https and an API token (created once on `/hub/token`, with expiry, only valid for the job service); the job service checks it with the hub. It doesn't go through Apache, so the job API can't be reached from the internet, and Keycloak isn't involved. Jobs from JupyterLab reach the job service inside the cluster.
+- **Jobs from own machines (planned): straight to IBT089, FZJ network only.** The client connects to the job service's own port (30084) with https and an API token (created once on `/hub/token`, with expiry, only valid for the job service); the job service checks it with the hub. It doesn't go through Apache, so the job API can't be reached from the internet, and Keycloak isn't involved. Jobs from JupyterLab reach the job service inside the cluster.
 
 ### Two levels of resource allocation
 

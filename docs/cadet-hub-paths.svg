@@ -19,9 +19,9 @@
   </defs>
   <rect width="1000" height="605" fill="#ffffff"/>
 
-  <!-- FZJ intranet -->
+  <!-- FZJ network -->
   <rect x="265" y="12" width="725" height="528" rx="14" fill="#f4f8fb" stroke="#7a9bb5" stroke-width="1.5" stroke-dasharray="3 3"/>
-  <text x="280" y="30" class="tag" fill="#4d7491" font-size="11">FZJ INTRANET</text>
+  <text x="280" y="30" class="tag" fill="#4d7491" font-size="11">FZJ NETWORK</text>
 
   <!-- Outside the cluster -->
   <rect class="ext" x="30" y="40" width="200" height="64" rx="8"/>
@@ -53,9 +53,9 @@
   <path class="login" d="M500,104 L500,170 L680,170 L680,227" marker-end="url(#a-login)"/>
   <text x="688" y="205" class="s" fill="#e07b00">/auth, port 30083</text>
 
-  <!-- jobs from own machines: directly to IBT089, intranet only -->
+  <!-- jobs from own machines: directly to IBT089, FZJ network only -->
   <path class="job" d="M880,104 L880,367" marker-end="url(#a-job)"/>
-  <text x="872" y="126" text-anchor="end" class="s" fill="#8e44ad">intranet only, https</text>
+  <text x="872" y="126" text-anchor="end" class="s" fill="#8e44ad">FZJ network only, https</text>
   <text x="872" y="200" text-anchor="end" class="s" fill="#8e44ad">port 30084</text>
   <text x="872" y="216" text-anchor="end" class="s" fill="#8e44ad">API token</text>
 
