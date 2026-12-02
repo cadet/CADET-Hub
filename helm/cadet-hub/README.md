@@ -61,8 +61,8 @@ What needs a restart after `helm upgrade`:
 |---|---|
 | `cadetHub` values, `files/cadet_hub_config.py`, `files/page.html`, `files/admin.html` (ConfigMap `cadet-hub-config`) | `kubectl -n cadet-hub rollout restart deployment/hub`: the hub doesn't notice ConfigMap changes |
 | `jupyterhub.*` values | nothing: the jupyterhub chart restarts the hub where needed |
-| Invitation and user management pages (`files/invite/`, `cadetHub.invite`, `cadetHub.userManagement`) | nothing: their pods restart automatically |
-| A Secret changed by hand (e.g. `invite-client-secret`) | the pod that uses it, e.g. `kubectl -n cadet-hub rollout restart deployment/cadet-hub-invite` |
+| User management (`files/invite/`, `cadetHub.userManagement`) | nothing: its pod restarts automatically |
+| A Secret changed by hand (e.g. `invite-client-secret`) | the pod that uses it, e.g. `kubectl -n cadet-hub rollout restart deployment/cadet-hub-users` |
 | Keycloak realm settings in the values (groups, clients, SMTP) | no effect on an existing realm: they're only imported at the first installation. Change them in the admin console |
 
 When in doubt, restarting the hub is harmless. Users' running servers keep running; only the hub's pages are unavailable for a few seconds.
@@ -154,27 +154,44 @@ Full JupyterHub admin rights only go to the Keycloak group `hub-superadmin` (`ca
 
 Deleting a user in the hub keeps their home folder (`cadetHub.deleteHomeWithUser: false`).
 
-### Invitation page
+### User management
 
-With Keycloak, the chart adds an invitation page at `<publicUrl>/services/invite/`. In the hub, it's under *Services → Invite*.
-- **Who can use it:** admins, and group leaders for their own groups.
-- **How it works:** paste or upload a list of people (e-mail, name), choose a group, check the preview with suggested usernames, and send. The suggestion is derived from the whole address, with `@` as a dot and without the domain ending (`hannah@lanzrath.de` → `hannah.lanzrath`, `h.lanzrath@fz-juelich.de` → `h.lanzrath.fz-juelich`), and can be edited. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub.
-- **People who already have an account** are only added to the group, without an e-mail.
-- **"Pending invitations"** lists who hasn't finished yet, with a button to send the invitation again.
+With Keycloak, the chart adds a user management page at `<publicUrl>/services/user-management/` (`cadetHub.userManagement`). In the hub, it's under *Services → User management*. It has four tabs:
 
-Who may invite into which group:
+| Tab | What | Group leaders | Admins |
+|---|---|---|---|
+| **Groups** | Members of the groups one manages: status (active, invited, locked), last activity on the hub. Add people who already have an account (username or e-mail); remove people from a group | their groups | all project groups |
+| **Invite** | Paste or upload a list of people (e-mail, name), choose a group, check the preview, send. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub. People who already have an account are only added to the group | ✓ | ✓ |
+| **Pending invitations** | Who hasn't finished their invitation yet, with *Send again* | ✓ | ✓ |
+| **All accounts** | All accounts (with a filter). Lock / unlock, delete (type the username to confirm) | | ✓ |
+
+**Usernames:** the Invite tab suggests one from the whole e-mail address, with `@` as a dot and without the domain ending (`hannah@lanzrath.de` → `hannah.lanzrath`, `h.lanzrath@fz-juelich.de` → `h.lanzrath.fz-juelich`). The suggestion can be edited.
+
+**Lock, unlock, delete:**
+- **Lock:** Keycloak login off and Keycloak sessions ended; the hub user is removed, which stops the server and ends hub sessions. Nothing else is deleted.
+- **Unlock** turns the login back on. The hub user is created again at the next login, with the same home folder.
+- **Delete** removes the Keycloak account and the hub user.
+- **Home folders are never deleted by the page.** *All accounts* and the delete confirmation show the commands to delete one by hand, and warn that it can't be undone.
+
+**Never managed here:** the groups `admin` and `hub-superadmin`, accounts in those groups, and one's own account. Use Keycloak for those.
+
+Who manages which group:
 
 ```yaml
 cadetHub:
-  invite:
-    adminsInviteEverywhere: true      # members of `admin`: every group in `projects`
-    inviters:                         # group to invite into -> groups whose members may do that
-      workshop_2027_users: [cadet]
+  userManagement:
+    adminsManageAll: true             # members of `admin`: every group in `projects`
+    groupLeaders:                     # group -> groups whose members manage it
+      chromclass: [chromclass-teachers]
 ```
 
-The groups `admin` and `hub-superadmin` can never be invited into; give those rights in Keycloak only.
+**How it runs:**
+- **Own pod** (`cadet-hub-users`), with its own Keycloak client (`cadet-hub-invite`).
+- **What Keycloak allows that client:** managing users. The page only does what's described above.
+- **On the hub's API**, it may read users and remove hub users (`admin:users`).
+- **The hub** only holds the page's API token, not the Keycloak access.
 
-The page runs in its own pod with its own Keycloak client (`cadet-hub-invite`). Keycloak allows that client to manage users; the page itself only creates accounts, adds them to groups and sends invitations. The hub only holds the page's API token, not the Keycloak access.
+**Hub admin page:** a notice at the top of the hub's admin page (`files/admin.html`) explains that *Add Users*, *Delete User*, editing users and the group pages don't work there. It links to User management and the Keycloak console. JupyterHub's own error messages for those buttons can't be changed.
 
 **Prerequisite:** Keycloak can send e-mail. On a new installation set `cadetHub.keycloak.smtp`, and create the password Secret before installing:
 
@@ -184,7 +201,7 @@ kubectl -n cadet-hub create secret generic cadet-hub-smtp --from-literal=passwor
 
 On an existing installation, set it in the admin console under *Realm settings → Email*.
 
-**Existing realm** (installed before the invitation page): the realm import doesn't run again, so set these up once in the admin console, realm `cadet-hub`:
+**Existing realm** (installed before user management): the realm import doesn't run again, so set these up once in the admin console, realm `cadet-hub`:
 1. *Clients → Create client*, Client ID `cadet-hub-invite`. *Client authentication* on; *Standard flow* and *Direct access grants* off; *Service accounts roles* on.
 2. Tab *Service accounts roles → Assign role → Filter by clients*: `realm-management` `manage-users`, `view-users`, `query-users`, `query-groups`.
 3. Tab *Credentials*: copy the client secret into the chart's Secret, then restart the page:
@@ -192,34 +209,9 @@ On an existing installation, set it in the admin console under *Realm settings �
    read -rs -p 'Client secret: ' S; echo
    kubectl -n cadet-hub patch secret cadet-hub-keycloak --type merge -p "{\"stringData\":{\"invite-client-secret\":\"$S\"}}"
    unset S
-   kubectl -n cadet-hub rollout restart deployment/cadet-hub-invite
+   kubectl -n cadet-hub rollout restart deployment/cadet-hub-users
    ```
 4. *Clients → jupyterhub → Valid redirect URIs*: add `<publicUrl>/hub/`. This is the "Back to CADET-Hub" link after setting the password.
-
-### User management page
-
-At `<publicUrl>/services/user-management/`, in the hub under *Services → User management* (`cadetHub.userManagement.enabled`, needs the invitation page).
-
-| | Group leaders (`cadetHub.invite.inviters`) | Admins (Keycloak group `admin`) |
-|---|---|---|
-| See the members of their groups: status (active, invited, locked), last activity on the hub | ✓ their groups | ✓ all project groups |
-| Add people who already have an account (username or e-mail), remove people from a group | ✓ | ✓ |
-| Search all accounts | | ✓ |
-| Lock / unlock an account | | ✓ |
-| Delete an account | | ✓ (type the username to confirm) |
-
-- **Lock:**
-  - Keycloak login off and Keycloak sessions ended;
-  - the hub user is removed, which stops the server and ends hub sessions;
-  - nothing else is deleted.
-- **Unlock** turns the login back on. The hub user is created again at the next login, with the same home folder.
-- **Delete** removes the Keycloak account and the hub user.
-- **Home folders are never deleted by the page.** The delete page shows the commands to do it by hand, and warns that it can't be undone.
-- **Not possible here:** accounts in `admin` or `hub-superadmin`, and one's own account, can't be locked or deleted; the admin groups can't be edited. Use Keycloak for those.
-
-The page runs in its own pod (`cadet-hub-users`) with the same files and Keycloak client as the invitation page, and its own hub API token. On the hub's API it may read users and remove hub users (`admin:users`); everything else is checked by the page.
-
-**Hub admin page:** with Keycloak, a notice at the top of the hub's admin page (`files/admin.html`) explains that *Add Users*, *Delete User*, editing users and the group pages don't work there, and links to the invitation page, the user management page and the Keycloak console. JupyterHub's own error messages for those buttons can't be changed.
 
 ### Backup of the Keycloak database
 

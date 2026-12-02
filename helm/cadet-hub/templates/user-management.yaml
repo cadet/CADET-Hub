@@ -1,6 +1,6 @@
-{{- if and .Values.cadetHub.keycloak.enabled .Values.cadetHub.invite.enabled .Values.cadetHub.userManagement.enabled }}
+{{- if and .Values.cadetHub.keycloak.enabled .Values.cadetHub.userManagement.enabled }}
 {{- $kc := .Values.cadetHub.keycloak }}
-{{- $inv := .Values.cadetHub.invite }}
+{{- $um := .Values.cadetHub.userManagement }}
 {{- $projects := include "cadet-hub.projects" . | fromYaml }}
 {{- $fullAdmin := $kc.fullAdminGroup | default "hub-superadmin" }}
 {{- $config := dict
@@ -9,14 +9,29 @@
       "keycloakUrl" "http://cadet-hub-keycloak:8080/auth"
       "clientId" "cadet-hub-invite"
       "adminGroup" "admin"
-      "adminsInviteEverywhere" $inv.adminsInviteEverywhere
-      "inviters" ($inv.inviters | default dict)
+      "adminsManageAll" $um.adminsManageAll
+      "groupLeaders" ($um.groupLeaders | default dict)
       "projectGroups" (keys $projects | sortAlpha)
       "protectedGroups" (list "admin" $fullAdmin)
-      "linkValidDays" (int $inv.linkValidDays) }}
-# User management page (files/invite/users.py), a JupyterHub service at
-# <publicUrl>/services/user-management/. Same files, configuration and Keycloak client as the
-# invitation page (templates/invite.yaml), own pod and own hub API token.
+      "linkValidDays" (int $um.linkValidDays) }}
+# User management (files/invite/users.py and app.py): one JupyterHub service at
+# <publicUrl>/services/user-management/ with the tabs Groups, Invite, Pending invitations and (admins)
+# All accounts. Runs in its own pod: the Keycloak client that may manage users (cadet-hub-invite) is
+# only here, not in the hub. The hub registers the service and its roles (files/cadet_hub_config.py).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cadet-hub-users
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "users") | nindent 4 }}
+data:
+  app.py: |
+{{ .Files.Get "files/invite/app.py" | indent 4 }}
+  users.py: |
+{{ .Files.Get "files/invite/users.py" | indent 4 }}
+  config.json: |
+    {{- toPrettyJson $config | nindent 4 }}
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -63,11 +78,11 @@ spec:
       containers:
         - name: users
           # The hub image: it has JupyterHub's service library and tornado
-          image: {{ $inv.image }}
-          command: ["python3", "/srv/cadet-invite/users.py"]
+          image: {{ $um.image }}
+          command: ["python3", "/srv/cadet-users/users.py"]
           env:
             - name: CADET_INVITE_CONFIG
-              value: /srv/cadet-invite/config.json
+              value: /srv/cadet-users/config.json
             - name: CADET_INVITE_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
@@ -104,10 +119,10 @@ spec:
             limits: {memory: 256Mi}
           volumeMounts:
             - name: app
-              mountPath: /srv/cadet-invite
+              mountPath: /srv/cadet-users
               readOnly: true
       volumes:
         - name: app
           configMap:
-            name: cadet-hub-invite
+            name: cadet-hub-users
 {{- end }}

@@ -84,74 +84,50 @@ if cadet_keycloak.get("enabled"):
         }
     )
 
-    # Invitation page (files/invite/app.py, templates/invite.yaml): a service in its own pod. The
-    # hub only knows its API token; the Keycloak access for creating users stays in that pod.
-    cadet_invite = cadet_settings.get("invite") or {}
-    if cadet_invite.get("enabled"):
+    # User management (files/invite/, templates/user-management.yaml): one service with the tabs
+    # Groups, Invite, Pending invitations, All accounts, in its own pod. The hub only knows its API
+    # token; the Keycloak access for managing users stays in that pod.
+    cadet_users = cadet_settings.get("userManagement") or {}
+    if cadet_users.get("enabled"):
         c.JupyterHub.services.append(
             {
-                "name": "invite",
-                "url": "http://cadet-hub-invite:8000",
-                "api_token": _cadet_os.environ["CADET_HUB_INVITE_API_TOKEN"],
+                "name": "user-management",
+                "url": "http://cadet-hub-users:8000",
+                "api_token": _cadet_os.environ["CADET_HUB_USERS_API_TOKEN"],
                 "oauth_no_confirm": True,
             }
         )
-        # The page reads the groups of whoever opens it, to decide where they may invite
+        # Reads users (groups, last activity) and removes hub users when an account is locked or
+        # deleted; the page itself checks who may do what
         c.JupyterHub.load_roles.append(
             {
-                "name": "cadet-hub-invite-service",
-                "scopes": ["read:users:name", "read:users:groups"],
-                "services": ["invite"],
+                "name": "cadet-hub-user-management-service",
+                "scopes": ["list:users", "read:users", "admin:users"],
+                "services": ["user-management"],
             }
         )
-        # Who may open the page; which groups each of them may invite into is checked by the page
-        _cadet_inviters = set()
-        if cadet_invite.get("adminsInviteEverywhere", True):
-            _cadet_inviters.add("admin")
-        for _cadet_groups in (cadet_invite.get("inviters") or {}).values():
-            _cadet_inviters.update(_cadet_groups or [])
-        _cadet_access = ["access:services!service=invite"]
-
-        # User management page (files/invite/users.py, templates/user-management.yaml)
-        if (cadet_settings.get("userManagement") or {}).get("enabled"):
-            c.JupyterHub.services.append(
-                {
-                    "name": "user-management",
-                    "url": "http://cadet-hub-users:8000",
-                    "api_token": _cadet_os.environ["CADET_HUB_USERS_API_TOKEN"],
-                    "oauth_no_confirm": True,
-                }
-            )
-            # Reads users (groups, last activity) and removes hub users when an account is locked
-            # or deleted; the page itself checks who may do what
+        # Who may open it: admins and group leaders; which groups each of them manages is checked
+        # by the page
+        _cadet_managers = {"admin"} if cadet_users.get("adminsManageAll", True) else set()
+        for _cadet_groups in (cadet_users.get("groupLeaders") or {}).values():
+            _cadet_managers.update(_cadet_groups or [])
+        if _cadet_managers:
             c.JupyterHub.load_roles.append(
                 {
-                    "name": "cadet-hub-user-management-service",
-                    "scopes": ["list:users", "read:users", "admin:users"],
-                    "services": ["user-management"],
-                }
-            )
-            _cadet_access.append("access:services!service=user-management")
-
-        if _cadet_inviters:
-            c.JupyterHub.load_roles.append(
-                {
-                    "name": "cadet-hub-inviter",
-                    "description": "Group leaders and admins: invitation and user management pages",
-                    "scopes": _cadet_access,
-                    "groups": sorted(_cadet_inviters),
+                    "name": "cadet-hub-group-manager",
+                    "description": "Admins and group leaders: the user management page",
+                    "scopes": ["access:services!service=user-management"],
+                    "groups": sorted(_cadet_managers),
                 }
             )
 
     # Notice on the hub's admin page (files/admin.html): accounts and groups are managed elsewhere
+    _cadet_users_url = "/services/user-management/" if cadet_users.get("enabled") else ""
     c.JupyterHub.template_vars.update(
         {
             "cadet_admin_notice": True,
-            "cadet_invite_url": "/services/invite/" if cadet_invite.get("enabled") else "",
-            "cadet_users_url": "/services/user-management/"
-            if cadet_invite.get("enabled")
-            and (cadet_settings.get("userManagement") or {}).get("enabled")
-            else "",
+            "cadet_users_url": _cadet_users_url,
+            "cadet_invite_url": f"{_cadet_users_url}invite" if _cadet_users_url else "",
             "cadet_keycloak_url": f"{_cadet_base}/auth/admin/{_cadet_realm}/console/",
         }
     )

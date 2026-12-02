@@ -1,34 +1,33 @@
-"""CADET-Hub invitation page: invite lists of people by e-mail into a Keycloak group.
+"""CADET-Hub user management, part 1: inviting people, and what all its pages share.
 
-A JupyterHub service (https://<hub>/services/invite/) that runs in its own pod (templates/invite.yaml).
-Login and access go through the hub: only members of groups that may invite into at least one group
-reach the page (role cadet-hub-inviter, files/cadet_hub_config.py).
+Served by users.py (the JupyterHub service at https://<hub>/services/user-management/, own pod,
+templates/user-management.yaml); this module has no server of its own. It contains
+- reading lists of people (pasted text, CSV, Outlook address lists) and suggesting usernames
+- the Keycloak admin API client (Keycloak client cadet-hub-invite, client credentials)
+- CadetHandler: configuration, hub API, rights, the page frame, used by all pages
+- the tabs "Invite" and "Pending invitations"
 
-For each person, the page creates a Keycloak account without a password, adds it to the chosen group
-and has Keycloak send an e-mail with a link to verify the address and set a password. People who
-already have an account can be added to the group instead.
+Inviting: for each person, an account without a password is created in Keycloak and added to the
+chosen group, and Keycloak sends an e-mail with a link to verify the address and set a password.
+People who already have an account are only added to the group.
 
-The page talks to Keycloak with its own client (cadet-hub-invite, client credentials). Keycloak allows
-that client to manage users; what an inviter may do is checked here:
-- the target group must be allowed for the inviter (config.json: inviters, adminsInviteEverywhere)
-- the admin groups (protectedGroups) can never be a target
-- existing accounts are only added to groups, never changed otherwise
+Keycloak allows the client to manage users; what someone may do is checked here:
+- the group must be one they manage (config.json: groupLeaders, adminsManageAll)
+- the admin groups (protectedGroups) are never managed here
+- existing accounts are only added to groups when inviting, never changed otherwise
 """
 
 import csv
 import json
 import logging
-import os
 import re
-import signal
 import time
 import unicodedata
 from urllib.parse import quote, urlencode
 
-from jupyterhub.services.auth import HubOAuthCallbackHandler, HubOAuthenticated
+from jupyterhub.services.auth import HubOAuthenticated
 from jupyterhub.utils import url_path_join
-from tornado import httpclient, ioloop, template, web
-from tornado.httpserver import HTTPServer
+from tornado import httpclient, web
 
 log = logging.getLogger("cadet-invite")
 
@@ -275,16 +274,10 @@ label.field { display: block; margin: 1rem 0 .3rem; font-weight: 600; } code { f
 """
 
 TEMPLATES = {
-    "base.html": """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invite people · CADET-Hub</title>
-<style>{% raw style %}</style></head><body>
-<header><strong>CADET-Hub</strong><a href="{{ prefix }}">Invite people</a><a href="{{ prefix }}pending">Pending invitations</a><a href="/services/user-management/">User management</a><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
-<main>{% block main %}{% end %}</main></body></html>""",
     "form.html": """{% extends "base.html" %}{% block main %}
-<h1>Invite people</h1>
-{% if not groups %}<p class="bad">You may not invite into any group. Ask a CADET-Hub administrator.</p>{% else %}
-<form method="post" action="{{ prefix }}preview" enctype="multipart/form-data">{% raw xsrf_form_html() %}
+<h1>Invite</h1>
+{% if not groups %}<p class="bad">You do not manage any group, so you cannot invite anyone. Ask a CADET-Hub administrator.</p>{% else %}
+<form method="post" action="{{ prefix }}invite/preview" enctype="multipart/form-data">{% raw xsrf_form_html() %}
 <label class="field" for="group">Group</label>
 <select id="group" name="group">{% for g in groups %}<option>{{ g }}</option>{% end %}</select>
 <label class="field" for="people">People</label>
@@ -297,7 +290,7 @@ TEMPLATES = {
 {% end %}{% end %}""",
     "preview.html": """{% extends "base.html" %}{% block main %}
 <h1>Check the list for group <code>{{ group }}</code></h1>
-<form method="post" action="{{ prefix }}send">{% raw xsrf_form_html() %}
+<form method="post" action="{{ prefix }}invite/send">{% raw xsrf_form_html() %}
 <input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="count" value="{{ len(rows) }}">
 <div class="scroll"><table>
 <tr><th>Include</th><th>E-mail</th><th>Name</th><th>Username</th><th>Status</th></tr>
@@ -310,18 +303,17 @@ TEMPLATES = {
 </tr>{% end %}
 </table></div>
 <p class="muted">New accounts get an e-mail to verify the address and set a password. Existing accounts are only added to the group (ticked boxes), without an e-mail. Usernames are the JupyterHub usernames and cannot be changed later.</p>
-<p><button type="submit">Send invitations</button> <a href="{{ prefix }}">Back</a></p>
+<p><button type="submit">Send invitations</button> <a href="{{ prefix }}invite">Back</a></p>
 </form>{% end %}""",
     "result.html": """{% extends "base.html" %}{% block main %}
 <h1>Done: group <code>{{ group }}</code></h1>
 <div class="scroll"><table><tr><th>Username</th><th>E-mail</th><th>Result</th></tr>
 {% for r in results %}<tr><td><code>{{ r["username"] }}</code></td><td>{{ r["email"] }}</td><td class="{{ r['cls'] }}">{{ r["note"] }}</td></tr>{% end %}
 </table></div>
-<p><a href="{{ prefix }}">Invite more people</a> · <a href="{{ prefix }}pending">Pending invitations</a></p>{% end %}""",
+<p><a href="{{ prefix }}invite">Invite more</a> · <a href="{{ prefix }}pending">Pending invitations</a></p>{% end %}""",
     "pending.html": """{% extends "base.html" %}{% block main %}
 <h1>Pending invitations</h1>
 <p class="muted">People in your groups who have not yet verified their e-mail address or set a password.</p>
-{% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}
 {% for g, people in pending %}<h2><code>{{ g }}</code></h2>
 {% if not people %}<p class="muted">None.</p>{% else %}<div class="scroll"><table><tr><th>Username</th><th>E-mail</th><th>Invited</th><th>Still to do</th><th></th></tr>
 {% for p in people %}<tr><td><code>{{ p["username"] }}</code></td><td>{{ p.get("email", "") }}</td><td>{{ p["created"] }}</td><td>{{ ", ".join(p["todo"]) }}</td>
@@ -330,7 +322,15 @@ TEMPLATES = {
 }
 
 
-class InviteHandler(HubOAuthenticated, web.RequestHandler):
+class HubError(KeycloakError):
+    def __init__(self, code, body):
+        Exception.__init__(self, f"The hub answered {code}: {body[:300]!r}")
+        self.code = code
+
+
+class CadetHandler(HubOAuthenticated, web.RequestHandler):
+    """Base of all user management pages: configuration, Keycloak, hub API, rights, page frame."""
+
     @property
     def cfg(self):
         return self.settings["cadet_config"]
@@ -339,47 +339,72 @@ class InviteHandler(HubOAuthenticated, web.RequestHandler):
     def keycloak(self):
         return self.settings["keycloak"]
 
-    def render_page(self, name, **kwargs):
-        self.render(
-            name,
-            prefix=self.settings["prefix"],
-            user=self.current_user["name"],
-            days=self.cfg["linkValidDays"],
-            max_rows=MAX_ROWS,
-            style=STYLE,
-            **kwargs,
+    async def hub(self, method, path, ok=(200, 201, 202, 204), paginated=False):
+        """Call the hub API with the page's own token."""
+        hub = self.settings["hub_api"]
+        headers = {"Authorization": f"token {hub['token']}"}
+        if paginated:
+            headers["Accept"] = "application/jupyterhub-pagination+json"
+        response = await httpclient.AsyncHTTPClient().fetch(
+            url_path_join(hub["url"], path), method=method, headers=headers, raise_error=False
         )
+        if response.code not in ok:
+            raise HubError(response.code, (response.body or b"").decode(errors="replace"))
+        return json.loads(response.body) if response.body else None
+
+    async def rights(self):
+        """(is_admin, groups the current user manages), from their hub groups (set by Keycloak).
+
+        Admins manage every project group (adminsManageAll); group leaders the groups listed for
+        them (groupLeaders). The admin groups (protectedGroups) are never managed here.
+        """
+        if not hasattr(self, "_rights"):
+            name = quote(self.current_user["name"], safe="")
+            mine = set((await self.hub("GET", f"users/{name}")).get("groups") or [])
+            is_admin = self.cfg["adminGroup"] in mine
+            managed = set()
+            if self.cfg["adminsManageAll"] and is_admin:
+                managed.update(self.cfg["projectGroups"])
+            for target, leaders in (self.cfg["groupLeaders"] or {}).items():
+                if mine & set(leaders or []):
+                    managed.add(target)
+            self._rights = (is_admin, sorted(managed - set(self.cfg["protectedGroups"])))
+        return self._rights
 
     async def allowed_groups(self):
-        """Groups the current user may invite into, from their hub groups (set by Keycloak)."""
-        hub = self.settings["hub_api"]
-        response = await httpclient.AsyncHTTPClient().fetch(
-            url_path_join(hub["url"], "users", quote(self.current_user["name"], safe="")),
-            headers={"Authorization": f"token {hub['token']}"},
-        )
-        mine = set(json.loads(response.body).get("groups") or [])
-        allowed = set()
-        if self.cfg["adminsInviteEverywhere"] and self.cfg["adminGroup"] in mine:
-            allowed.update(self.cfg["projectGroups"])
-        for target, inviters in (self.cfg["inviters"] or {}).items():
-            if mine & set(inviters or []):
-                allowed.add(target)
-        return sorted(allowed - set(self.cfg["protectedGroups"]))
+        return (await self.rights())[1]
 
     async def checked_group(self):
         group = self.get_body_argument("group", "")
         if group not in await self.allowed_groups():
-            raise web.HTTPError(403, f"You may not invite into the group {group!r}")
+            raise web.HTTPError(403, f"You do not manage the group {group!r}")
         return group
 
+    async def page(self, name, tab, message="", message_cls="ok", **kwargs):
+        """Render a page inside the common frame (tabs in users.py, base.html)."""
+        is_admin, _ = await self.rights()
+        self.render(
+            name,
+            prefix=self.settings["prefix"],
+            user=self.current_user["name"],
+            is_admin=is_admin,
+            tab=tab,
+            style=STYLE,
+            days=self.cfg["linkValidDays"],
+            max_rows=MAX_ROWS,
+            message=message,
+            message_cls=message_cls,
+            **kwargs,
+        )
 
-class FormHandler(InviteHandler):
+
+class FormHandler(CadetHandler):
     @web.authenticated
     async def get(self):
-        self.render_page("form.html", groups=await self.allowed_groups())
+        await self.page("form.html", "invite", groups=await self.allowed_groups())
 
 
-class PreviewHandler(InviteHandler):
+class PreviewHandler(CadetHandler):
     @web.authenticated
     async def post(self):
         group = await self.checked_group()
@@ -424,9 +449,9 @@ class PreviewHandler(InviteHandler):
                     row["username"] = name
             rows.append(row)
         if not rows:
-            self.render_page("form.html", groups=await self.allowed_groups())
+            await self.page("form.html", "invite", groups=await self.allowed_groups())
             return
-        self.render_page("preview.html", group=group, rows=rows)
+        await self.page("preview.html", "invite", group=group, rows=rows)
 
 
 def _slug_username(name):
@@ -434,7 +459,7 @@ def _slug_username(name):
     return name if USERNAME_RE.match(name) else ""
 
 
-class SendHandler(InviteHandler):
+class SendHandler(CadetHandler):
     @web.authenticated
     async def post(self):
         group = await self.checked_group()
@@ -499,10 +524,10 @@ class SendHandler(InviteHandler):
                 result.update(cls="bad", note=f"Failed: {error}")
                 log.warning(f"{inviter}: inviting {entry['email']} failed: {error}")
             results.append(result)
-        self.render_page("result.html", group=group, results=results)
+        await self.page("result.html", "invite", group=group, results=results)
 
 
-class PendingHandler(InviteHandler):
+class PendingHandler(CadetHandler):
     async def _pending(self):
         pending = []
         for group in await self.allowed_groups():
@@ -525,7 +550,7 @@ class PendingHandler(InviteHandler):
 
     @web.authenticated
     async def get(self):
-        self.render_page("pending.html", pending=await self._pending(), message="", message_cls="")
+        await self.page("pending.html", "pending", pending=await self._pending())
 
 
 class ResendHandler(PendingHandler):
@@ -547,50 +572,4 @@ class ResendHandler(PendingHandler):
             log.info(f"{self.current_user['name']} resent the invitation of {username}")
         except KeycloakError as error:
             message, cls = f"Sending failed: {error}", "bad"
-        self.render_page(
-            "pending.html", pending=await self._pending(), message=message, message_cls=cls
-        )
-
-
-def main():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    with open(os.environ.get("CADET_INVITE_CONFIG", "/srv/cadet-invite/config.json")) as f:
-        cfg = json.load(f)
-    prefix = os.environ.get("JUPYTERHUB_SERVICE_PREFIX", "/services/invite/")
-    keycloak = Keycloak(
-        cfg["keycloakUrl"],
-        cfg["realm"],
-        cfg["clientId"],
-        os.environ["CADET_INVITE_CLIENT_SECRET"],
-    )
-    app = web.Application(
-        [
-            (prefix, FormHandler),
-            (url_path_join(prefix, "preview"), PreviewHandler),
-            (url_path_join(prefix, "send"), SendHandler),
-            (url_path_join(prefix, "pending"), PendingHandler),
-            (url_path_join(prefix, "resend"), ResendHandler),
-            (url_path_join(prefix, "oauth_callback"), HubOAuthCallbackHandler),
-        ],
-        cookie_secret=os.urandom(32),
-        xsrf_cookies=True,
-        template_loader=template.DictLoader(TEMPLATES),
-        prefix=prefix,
-        cadet_config=cfg,
-        keycloak=keycloak,
-        hub_api={
-            "url": os.environ["JUPYTERHUB_API_URL"],
-            "token": os.environ["JUPYTERHUB_API_TOKEN"],
-        },
-    )
-    HTTPServer(app, xheaders=True).listen(int(os.environ.get("CADET_INVITE_PORT", "8000")))
-    log.info(f"CADET-Hub invitation page at {prefix}")
-    # As the container's main process (PID 1), Python ignores SIGTERM unless handled, and
-    # Kubernetes would wait 30 s before killing the pod on every restart.
-    loop = ioloop.IOLoop.current()
-    signal.signal(signal.SIGTERM, lambda *_: loop.add_callback_from_signal(loop.stop))
-    loop.start()
-
-
-if __name__ == "__main__":
-    main()
+        await self.page("pending.html", "pending", message, cls, pending=await self._pending())

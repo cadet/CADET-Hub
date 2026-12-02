@@ -1,22 +1,20 @@
-"""CADET-Hub user management page: group members, and (admins) locking and deleting accounts.
+"""CADET-Hub user management: one page with tabs, a JupyterHub service in its own pod.
 
-A JupyterHub service (https://<hub>/services/user-management/) in its own pod
-(templates/user-management.yaml). It shares the Keycloak client and the helpers of the invitation
-page (app.py, same folder).
+https://<hub>/services/user-management/ (templates/user-management.yaml). Tabs:
+- Groups: members of the groups one manages (status, last activity on the hub); add people who
+  already have an account, remove people from a group
+- Invite / Pending invitations: app.py
+- All accounts (admins only): search; lock, unlock, delete
 
-Group leaders (cadetHub.invite.inviters) and admins (adminsInviteEverywhere):
-- see the members of the groups they manage: status, last activity on the hub
-- add people who already have an account (username or e-mail), remove people from the group
+Who manages which groups: admins every project group (adminsManageAll), group leaders the groups
+listed for them (groupLeaders); see CadetHandler.rights in app.py.
 
-Admins in addition:
-- search all accounts
-- lock an account: Keycloak login off, Keycloak sessions ended, the hub user removed (this stops
-  the server and ends hub sessions). Unlocking turns the login back on; the hub user is created
-  again at the next login, with the same home folder.
-- delete an account: Keycloak account and hub user removed.
+Lock: Keycloak login off, Keycloak sessions ended, the hub user removed (this stops the server and
+ends hub sessions). Unlock turns the login back on; the hub user is created again at the next
+login, with the same home folder. Delete: Keycloak account and hub user removed.
 
-Home folders are never deleted here (cadetHub.deleteHomeWithUser: false); the page shows how to
-delete one by hand. Accounts in the admin groups (protectedGroups) and the own account cannot be
+Home folders are never deleted here (cadetHub.deleteHomeWithUser: false); the delete page shows how
+to delete one by hand. Accounts in the admin groups (protectedGroups) and one's own account cannot be
 locked or deleted here, and the admin groups cannot be edited here: use Keycloak for those.
 """
 
@@ -24,37 +22,44 @@ import json
 import logging
 import os
 import signal
-import time
 from urllib.parse import quote
 
-from app import EMAIL_RE, STYLE, Keycloak, KeycloakError
-from jupyterhub.services.auth import HubOAuthCallbackHandler, HubOAuthenticated
+from app import EMAIL_RE, TEMPLATES as INVITE_TEMPLATES
+from app import (
+    CadetHandler,
+    FormHandler,
+    Keycloak,
+    PendingHandler,
+    PreviewHandler,
+    ResendHandler,
+    SendHandler,
+)
+from jupyterhub.services.auth import HubOAuthCallbackHandler
 from jupyterhub.utils import url_path_join
-from tornado import httpclient, ioloop, template, web
+from tornado import ioloop, template, web
 from tornado.httpserver import HTTPServer
 
 log = logging.getLogger("cadet-users")
 
 
-class HubError(KeycloakError):
-    def __init__(self, code, body):
-        Exception.__init__(self, f"The hub answered {code}: {body[:300]!r}")
-        self.code = code
-
-
 TEMPLATES = {
+    **INVITE_TEMPLATES,
     "base.html": """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>User management · CADET-Hub</title>
 <style>{% raw style %}
 .info { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; }
 .inline { display: inline; } button.danger { background: var(--bad); } button.plain { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+nav.tabs { max-width: 64rem; margin: 0 auto; padding: 0 16px; display: flex; gap: .25rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+nav.tabs a { padding: .5rem .8rem; color: var(--fg); text-decoration: none; border-bottom: 2px solid transparent; }
+nav.tabs a.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
 input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .4rem; width: 20rem; max-width: 100%; }
 </style></head><body>
-<header><strong>CADET-Hub</strong><a href="{{ prefix }}">Groups</a>{% if is_admin %}<a href="{{ prefix }}people">All accounts</a>{% end %}<a href="/services/invite/">Invite people</a><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
+<header><strong>CADET-Hub · User management</strong><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
+<nav class="tabs">{% for key, label, href in [("groups", "Groups", ""), ("invite", "Invite", "invite"), ("pending", "Pending invitations", "pending")] + ([("people", "All accounts", "people")] if is_admin else []) %}<a href="{{ prefix }}{{ href }}" class="{{ 'active' if tab == key else '' }}">{{ label }}</a>{% end %}</nav>
 <main>{% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}{% block main %}{% end %}</main></body></html>""",
     "groups.html": """{% extends "base.html" %}{% block main %}
-<h1>User management</h1>
+<h1>Groups</h1>
 {% if not groups %}<p class="bad">You do not manage any group. Ask a CADET-Hub administrator.</p>{% end %}
 {% for g, members in groups %}
 <h2><code>{{ g }}</code> <span class="muted">({{ len(members) }})</span></h2>
@@ -68,15 +73,16 @@ input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid 
 <form method="post" action="{{ prefix }}group/add">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ g }}">
 <label class="field" for="add-{{ g }}">Add people who already have an account (usernames or e-mail addresses, separated by commas or lines)</label>
 <textarea id="add-{{ g }}" name="people" style="min-height:3rem"></textarea>
-<p><button class="small" type="submit">Add to {{ g }}</button> <span class="muted">No account yet? Use <a href="/services/invite/">Invite people</a>.</span></p></form>
+<p><button class="small" type="submit">Add to {{ g }}</button> <span class="muted">No account yet? Use <a href="{{ prefix }}invite">Invite</a>.</span></p></form>
 {% end %}
 <p class="muted">Removing someone from a group takes effect at their next login (or when an admin stops their server). The account itself stays.</p>
 {% end %}""",
     "people.html": """{% extends "base.html" %}{% block main %}
 <h1>All accounts</h1>
-<form method="get" action="{{ prefix }}people"><input type="search" name="q" value="{{ q }}" placeholder="Username, name or e-mail"> <button class="small" type="submit">Search</button></form>
-{% if q and not people %}<p class="muted">No accounts found.</p>{% end %}
-{% if people %}<div class="scroll"><table>
+<form method="get" action="{{ prefix }}people"><input type="search" name="q" value="{{ q }}" placeholder="Filter: username, name or e-mail"> <button class="small" type="submit">Filter</button>{% if q %} <a href="{{ prefix }}people">Show all</a>{% end %}</form>
+{% if not people %}<p class="muted">{{ "No accounts match." if q else "No accounts yet." }}</p>{% else %}
+<p class="muted">{{ len(people) }} account{{ "s" if len(people) != 1 else "" }}{% if truncated %} (only the first ones; use the filter){% end %}.</p>
+<div class="scroll"><table>
 <tr><th>Username</th><th>Name</th><th>E-mail</th><th>Groups</th><th>Status</th><th>Last active on the hub</th><th></th></tr>
 {% for p in people %}<tr>
 <td><code>{{ p["username"] }}</code></td><td>{{ p.get("firstName", "") }} {{ p.get("lastName", "") }}</td><td>{{ p.get("email", "") }}</td>
@@ -85,8 +91,12 @@ input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid 
 <form class="inline" method="post" action="{{ prefix }}{{ 'unlock' if p['locked'] else 'lock' }}">{% raw xsrf_form_html() %}<input type="hidden" name="username" value="{{ p['username'] }}"><input type="hidden" name="q" value="{{ q }}"><button class="small plain" type="submit">{{ "Unlock" if p["locked"] else "Lock" }}</button></form>
 <a href="{{ prefix }}delete?username={{ url_escape(p['username']) }}">Delete…</a>{% end %}</td>
 </tr>{% end %}</table></div>{% end %}
-<div class="info"><strong>Lock</strong> turns the login off and stops the person's server; nothing is deleted, <strong>Unlock</strong> turns it back on (same home folder).
-<strong>Delete</strong> removes the account; the home folder stays (see the delete page).</div>
+<div class="info"><strong>Lock</strong> turns the login off and stops the person's server; nothing is deleted. <strong>Unlock</strong> turns it back on, with the same home folder.<br>
+<strong>Delete</strong> (asks for confirmation) removes the Keycloak account and the hub user. <strong>The home folder is not deleted</strong>: it stays on the cluster, so its data can still be handed over or archived.</div>
+<div class="info"><strong class="bad">Deleting a home folder cannot be undone</strong>, and there is no backup of home folders on the cluster yet. It is never done from this page. An administrator with cluster access does it by hand (as <code>cadet</code> on IBT089):
+<pre>kubectl -n cadet-hub get pvc -o custom-columns=NAME:.metadata.name,USER:.metadata.annotations.hub\\.jupyter\\.org/username
+kubectl -n cadet-hub delete pvc &lt;NAME of the person's home folder&gt;</pre>
+Only after the account is deleted, and after checking with the person or their group leader that the data is no longer needed.</div>
 {% end %}""",
     "delete.html": """{% extends "base.html" %}{% block main %}
 <h1>Delete the account <code>{{ person["username"] }}</code></h1>
@@ -104,10 +114,6 @@ kubectl -n cadet-hub delete pvc &lt;NAME from the first command&gt;</pre>
 }
 
 
-def _date(timestamp):
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(timestamp)) if timestamp else ""
-
-
 def _status(person):
     """Invited = an open step from the invitation (verify e-mail, set password). Accounts created
     by hand in Keycloak often have 'Email verified' off without any open step: they are active."""
@@ -120,44 +126,7 @@ def _status(person):
     return "active", "ok"
 
 
-class UsersHandler(HubOAuthenticated, web.RequestHandler):
-    @property
-    def cfg(self):
-        return self.settings["cadet_config"]
-
-    @property
-    def keycloak(self):
-        return self.settings["keycloak"]
-
-    async def hub(self, method, path, ok=(200, 201, 202, 204), paginated=False):
-        """Call the hub API with the page's own token."""
-        hub = self.settings["hub_api"]
-        headers = {"Authorization": f"token {hub['token']}"}
-        if paginated:
-            headers["Accept"] = "application/jupyterhub-pagination+json"
-        response = await httpclient.AsyncHTTPClient().fetch(
-            url_path_join(hub["url"], path), method=method, headers=headers, raise_error=False
-        )
-        if response.code not in ok:
-            raise HubError(response.code, (response.body or b"").decode(errors="replace"))
-        return json.loads(response.body) if response.body else None
-
-    async def my_groups(self):
-        model = await self.hub("GET", f"users/{quote(self.current_user['name'], safe='')}")
-        return set(model.get("groups") or [])
-
-    async def rights(self):
-        """(is_admin, groups the current user manages)."""
-        mine = await self.my_groups()
-        is_admin = self.cfg["adminGroup"] in mine
-        managed = set()
-        if self.cfg["adminsInviteEverywhere"] and is_admin:
-            managed.update(self.cfg["projectGroups"])
-        for target, leaders in (self.cfg["inviters"] or {}).items():
-            if mine & set(leaders or []):
-                managed.add(target)
-        return is_admin, sorted(managed - set(self.cfg["protectedGroups"]))
-
+class UsersHandler(CadetHandler):
     async def last_activity(self):
         """Hub username -> last activity, from the hub's user list."""
         users, offset = [], 0
@@ -170,20 +139,8 @@ class UsersHandler(HubOAuthenticated, web.RequestHandler):
             offset = following["offset"]
         return {u["name"]: (u.get("last_activity") or "")[:16].replace("T", " ") for u in users}
 
-    def page(self, name, is_admin, message="", message_cls="ok", **kwargs):
-        self.render(
-            name,
-            prefix=self.settings["prefix"],
-            user=self.current_user["name"],
-            is_admin=is_admin,
-            style=STYLE,
-            message=message,
-            message_cls=message_cls,
-            **kwargs,
-        )
-
     async def groups_page(self, message="", message_cls="ok"):
-        is_admin, managed = await self.rights()
+        _, managed = await self.rights()
         activity = await self.last_activity()
         groups = []
         for group in managed:
@@ -193,7 +150,7 @@ class UsersHandler(HubOAuthenticated, web.RequestHandler):
                 m["status"], m["status_cls"] = _status(m)
                 m["last_activity"] = activity.get(m["username"], "") or "never"
             groups.append((group, sorted(members, key=lambda m: m["username"])))
-        self.page("groups.html", is_admin, message, message_cls, groups=groups)
+        await self.page("groups.html", "groups", message, message_cls, groups=groups)
 
     async def require_admin(self):
         is_admin, _ = await self.rights()
@@ -224,10 +181,7 @@ class GroupsHandler(UsersHandler):
 class GroupAddHandler(UsersHandler):
     @web.authenticated
     async def post(self):
-        _, managed = await self.rights()
-        group = self.get_body_argument("group", "")
-        if group not in managed:
-            raise web.HTTPError(403, f"You do not manage the group {group!r}")
+        group = await self.checked_group()
         group_id = await self.keycloak.group_id(group)
         added, missing = [], []
         text = self.get_body_argument("people", "")
@@ -246,17 +200,14 @@ class GroupAddHandler(UsersHandler):
             log.info(f"{self.current_user['name']} added {found['username']} to {group}")
         message = f"Added to {group}: {', '.join(added) or 'nobody'}."
         if missing:
-            message += f" No account found for: {', '.join(missing)} (use Invite people)."
+            message += f" No account found for: {', '.join(missing)} (use the Invite tab)."
         await self.groups_page(message, "warn" if missing else "ok")
 
 
 class GroupRemoveHandler(UsersHandler):
     @web.authenticated
     async def post(self):
-        _, managed = await self.rights()
-        group = self.get_body_argument("group", "")
-        if group not in managed:
-            raise web.HTTPError(403, f"You do not manage the group {group!r}")
+        group = await self.checked_group()
         person = await self.person(self.get_body_argument("username", ""))
         group_id = await self.keycloak.group_id(group)
         await self.keycloak.call("DELETE", f"/users/{person['id']}/groups/{group_id}")
@@ -265,22 +216,30 @@ class GroupRemoveHandler(UsersHandler):
 
 
 class PeopleHandler(UsersHandler):
+    MAX_LISTED = 300
+
     async def people_page(self, q, message="", message_cls="ok"):
-        people = []
+        """All accounts (sorted by username), or those matching the search."""
+        activity = await self.last_activity()
+        params = {"max": str(self.MAX_LISTED + 1), "briefRepresentation": "false"}
         if q:
-            activity = await self.last_activity()
-            found = await self.keycloak.get_json(
-                "/users", search=q, max="100", briefRepresentation="false"
-            )
-            for p in found:
-                groups = await self.keycloak.user_group_names(p["id"])
-                p["groups"] = sorted(groups)
-                p["status"], p["status_cls"] = _status(p)
-                p["locked"] = not p.get("enabled", True)
-                p["last_activity"] = activity.get(p["username"], "") or "never"
-                p["protected"] = await self.protection(p, groups)
-                people.append(p)
-        self.page("people.html", True, message, message_cls, q=q, people=people)
+            params["search"] = q
+        found = await self.keycloak.get_json("/users", **params)
+        truncated = len(found) > self.MAX_LISTED
+        people = []
+        for p in sorted(found[: self.MAX_LISTED], key=lambda p: p["username"]):
+            if p["username"].startswith("service-account-"):
+                continue  # Keycloak's technical account of the page's own client
+            groups = await self.keycloak.user_group_names(p["id"])
+            p["groups"] = sorted(groups)
+            p["status"], p["status_cls"] = _status(p)
+            p["locked"] = not p.get("enabled", True)
+            p["last_activity"] = activity.get(p["username"], "") or "never"
+            p["protected"] = await self.protection(p, groups)
+            people.append(p)
+        await self.page(
+            "people.html", "people", message, message_cls, q=q, people=people, truncated=truncated
+        )
 
     @web.authenticated
     async def get(self):
@@ -302,16 +261,13 @@ class LockHandler(PeopleHandler):
         full = await self.keycloak.get_json(f"/users/{person['id']}")
         full["enabled"] = not self.lock
         await self.keycloak.call("PUT", f"/users/{person['id']}", body=full)
-        name = quote(person["username"], safe="")
         if self.lock:
             await self.keycloak.call("POST", f"/users/{person['id']}/logout")
             # Removing the hub user stops the server and ends hub sessions; home folder stays
-            await self.hub("DELETE", f"users/{name}", ok=(204, 404))
+            await self.hub("DELETE", f"users/{quote(person['username'], safe='')}", ok=(204, 404))
         verb = "locked" if self.lock else "unlocked"
         log.info(f"{self.current_user['name']} {verb} {person['username']}")
-        await self.people_page(
-            self.get_body_argument("q", person["username"]), f"{person['username']} {verb}."
-        )
+        await self.people_page(self.get_body_argument("q", ""), f"{person['username']} {verb}.")
 
 
 class UnlockHandler(LockHandler):
@@ -319,32 +275,32 @@ class UnlockHandler(LockHandler):
 
 
 class DeleteHandler(PeopleHandler):
-    @web.authenticated
-    async def get(self):
-        await self.require_admin()
-        person = await self.person(self.get_argument("username", ""))
+    async def _checked(self, username):
+        person = await self.person(username)
         groups = await self.keycloak.user_group_names(person["id"])
         reason = await self.protection(person, groups)
         if reason:
             raise web.HTTPError(403, f"Cannot delete {person['username']}: {reason}")
-        self.page("delete.html", True, person=person, groups=sorted(groups))
+        return person, sorted(groups)
+
+    @web.authenticated
+    async def get(self):
+        await self.require_admin()
+        person, groups = await self._checked(self.get_argument("username", ""))
+        await self.page("delete.html", "people", person=person, groups=groups)
 
     @web.authenticated
     async def post(self):
         await self.require_admin()
-        person = await self.person(self.get_body_argument("username", ""))
-        groups = await self.keycloak.user_group_names(person["id"])
-        reason = await self.protection(person, groups)
-        if reason:
-            raise web.HTTPError(403, f"Cannot delete {person['username']}: {reason}")
+        person, groups = await self._checked(self.get_body_argument("username", ""))
         if self.get_body_argument("confirm", "").strip() != person["username"]:
-            self.page(
+            await self.page(
                 "delete.html",
-                True,
+                "people",
                 "The username did not match; nothing was deleted.",
                 "bad",
                 person=person,
-                groups=sorted(groups),
+                groups=groups,
             )
             return
         # Keycloak first, so the person cannot log in again in between
@@ -366,17 +322,23 @@ def main():
     keycloak = Keycloak(
         cfg["keycloakUrl"], cfg["realm"], cfg["clientId"], os.environ["CADET_INVITE_CLIENT_SECRET"]
     )
+    routes = [
+        ("", GroupsHandler),
+        ("group/add", GroupAddHandler),
+        ("group/remove", GroupRemoveHandler),
+        ("invite", FormHandler),
+        ("invite/preview", PreviewHandler),
+        ("invite/send", SendHandler),
+        ("pending", PendingHandler),
+        ("resend", ResendHandler),
+        ("people", PeopleHandler),
+        ("lock", LockHandler),
+        ("unlock", UnlockHandler),
+        ("delete", DeleteHandler),
+        ("oauth_callback", HubOAuthCallbackHandler),
+    ]
     app = web.Application(
-        [
-            (prefix, GroupsHandler),
-            (url_path_join(prefix, "group/add"), GroupAddHandler),
-            (url_path_join(prefix, "group/remove"), GroupRemoveHandler),
-            (url_path_join(prefix, "people"), PeopleHandler),
-            (url_path_join(prefix, "lock"), LockHandler),
-            (url_path_join(prefix, "unlock"), UnlockHandler),
-            (url_path_join(prefix, "delete"), DeleteHandler),
-            (url_path_join(prefix, "oauth_callback"), HubOAuthCallbackHandler),
-        ],
+        [(url_path_join(prefix, path) if path else prefix, handler) for path, handler in routes],
         cookie_secret=os.urandom(32),
         xsrf_cookies=True,
         template_loader=template.DictLoader(TEMPLATES),
@@ -390,6 +352,8 @@ def main():
     )
     HTTPServer(app, xheaders=True).listen(int(os.environ.get("CADET_INVITE_PORT", "8000")))
     log.info(f"CADET-Hub user management at {prefix}")
+    # As the container's main process (PID 1), Python ignores SIGTERM unless handled, and
+    # Kubernetes would wait 30 s before killing the pod on every restart.
     loop = ioloop.IOLoop.current()
     signal.signal(signal.SIGTERM, lambda *_: loop.add_callback_from_signal(loop.stop))
     loop.start()

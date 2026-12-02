@@ -104,11 +104,11 @@ from its environment.
       "passwordPolicy" "length(12) and notUsername"
       "groups" $groups
       "clients" (list $client) -}}
-{{- if .Values.cadetHub.invite.enabled -}}
-{{- /* Invitation page: may create users, add them to groups and send invitation e-mails */ -}}
+{{- if .Values.cadetHub.userManagement.enabled -}}
+{{- /* User management: may create users, change group membership, lock and delete users, send invitation e-mails */ -}}
 {{- $invite := dict
       "clientId" "cadet-hub-invite"
-      "name" "CADET-Hub invitation page"
+      "name" "CADET-Hub user management"
       "enabled" true
       "protocol" "openid-connect"
       "publicClient" false
