@@ -129,7 +129,7 @@ Deleting a user in the hub keeps their home folder (`cadetHub.deleteHomeWithUser
 
 ### Invitation page
 
-With Keycloak, the chart adds an invitation page at `<publicUrl>/services/invite/`. In the hub, it's under *Services → invite*.
+With Keycloak, the chart adds an invitation page at `<publicUrl>/services/invite/`. In the hub, it's under *Services → Invite*.
 - **Who can use it:** admins, and group leaders for their own groups.
 - **How it works:** paste or upload a list of people (e-mail, name), choose a group, check the preview with suggested usernames, and send. The suggestion is derived from the whole address, with `@` as a dot and without the domain ending (`hannah@lanzrath.de` → `hannah.lanzrath`, `h.lanzrath@fz-juelich.de` → `h.lanzrath.fz-juelich`), and can be edited. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub.
 - **People who already have an account** are only added to the group, without an e-mail.

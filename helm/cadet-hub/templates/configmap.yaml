@@ -12,6 +12,8 @@ metadata:
 data:
   cadet_hub_config.py: |
 {{ .Files.Get "files/cadet_hub_config.py" | indent 4 }}
+  page.html: |
+{{ .Files.Get "files/page.html" | indent 4 }}
   cadet-hub.yaml: |
 {{ omit .Values.cadetHub "projects" "projectsYaml" | toYaml | indent 4 }}
   projects.yaml: |

@@ -1,0 +1,7 @@
+{#- Hub page template: the default one, with service names capitalized in the Services menu. -#}
+{% extends "templates/page.html" %}
+{% block service scoped %}
+<li>
+  <a class="dropdown-item" href="{{ service.href }}">{{ service.name | capitalize }}</a>
+</li>
+{% endblock service %}

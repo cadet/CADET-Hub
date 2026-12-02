@@ -9,6 +9,7 @@ Reads, from the same folder (templates/configmap.yaml):
 - cadet-hub.yaml: the chart's `cadetHub` values (profiles, groupMembersFromProjects, keycloak)
 - projects.yaml: groups, admins and workshops, as in jupyterhub_data/projects.yaml of the Docker
   Compose setup
+- page.html: the hub's page template, with capitalized names in the Services menu
 """
 
 import os as _cadet_os
@@ -25,6 +26,8 @@ cadet_projects = (_cadet_yaml.safe_load((_CADET_DIR / "projects.yaml").read_text
     "projects"
 ) or {}
 cadet_keycloak = cadet_settings.get("keycloak") or {}
+
+c.JupyterHub.template_paths = [str(_CADET_DIR)]
 
 ## Login through Keycloak (templates/keycloak.yaml)
 
