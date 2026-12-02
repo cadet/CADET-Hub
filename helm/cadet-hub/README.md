@@ -40,6 +40,33 @@ Open http://localhost:8082 and log in as `admin`, `alice` (group `cadet`: two se
 
 Remove everything with `k3d cluster delete cadet-hub`.
 
+## Deploying changes
+
+On the machine with cluster access, in the clone of this repository. Keep the site's values file outside the repository, e.g. `~/site/values.yaml`:
+
+```bash
+git pull && git log --oneline -1                      # the commit you expect
+helm upgrade cadet-hub helm/cadet-hub -n cadet-hub -f ~/site/values.yaml --wait
+kubectl -n cadet-hub rollout restart deployment/hub    # see the table below
+kubectl -n cadet-hub rollout status deployment/hub
+kubectl -n cadet-hub get pods
+```
+
+- **Check first, without changing anything:** add `--dry-run=server` to `helm upgrade`. The cluster checks every resource.
+- **If the upgrade fails,** the running installation is kept. `helm history cadet-hub -n cadet-hub` lists the revisions, and `helm rollback cadet-hub <revision> -n cadet-hub` goes back to one.
+
+What needs a restart after `helm upgrade`:
+
+| Changed | Restart |
+|---|---|
+| `cadetHub` values, `files/cadet_hub_config.py`, `files/page.html` (ConfigMap `cadet-hub-config`) | `kubectl -n cadet-hub rollout restart deployment/hub`: the hub doesn't notice ConfigMap changes |
+| `jupyterhub.*` values | nothing: the jupyterhub chart restarts the hub where needed |
+| Invitation page (`files/invite/app.py`, `cadetHub.invite`) | nothing: its pod restarts automatically |
+| A Secret changed by hand (e.g. `invite-client-secret`) | the pod that uses it, e.g. `kubectl -n cadet-hub rollout restart deployment/cadet-hub-invite` |
+| Keycloak realm settings in the values (groups, clients, SMTP) | no effect on an existing realm: they're only imported at the first installation. Change them in the admin console |
+
+When in doubt, restarting the hub is harmless. Users' running servers keep running; only the hub's pages are unavailable for a few seconds.
+
 ## Configuration
 
 ### Login
@@ -249,4 +276,4 @@ By default users' servers may reach the internet but not private networks or oth
 ## Known limitations
 
 - The ConfigMap name is fixed (`cadet-hub-config`): install one release per namespace.
-- The hub does not restart by itself when `cadetHub` values change.
+- The hub does not restart by itself when `cadetHub` values change (see "Deploying changes").
