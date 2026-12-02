@@ -57,15 +57,29 @@ input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid 
 </style></head><body>
 <header><strong>CADET-Hub · User management</strong><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
 <nav class="tabs">{% for key, label, href in [("groups", "Groups", ""), ("invite", "Invite", "invite"), ("pending", "Pending invitations", "pending")] + ([("people", "All accounts", "people")] if is_admin else []) %}<a href="{{ prefix }}{{ href }}" class="{{ 'active' if tab == key else '' }}">{{ label }}</a>{% end %}</nav>
-<main>{% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}{% block main %}{% end %}</main></body></html>""",
+<main>{% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}{% block main %}{% end %}</main>
+<script>
+// Live filter: rows (tr[data-row]) not containing the typed text are hidden; group headings and
+// tables without matches stay visible, so it is clear where nothing matched.
+document.querySelectorAll("input[data-filter]").forEach(function (input) {
+  input.addEventListener("input", function () {
+    var q = input.value.trim().toLowerCase();
+    document.querySelectorAll("tr[data-row]").forEach(function (row) {
+      row.hidden = q !== "" && row.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+});
+</script></body></html>""",
     "groups.html": """{% extends "base.html" %}{% block main %}
 <h1>Groups</h1>
+<p><input type="search" data-filter placeholder="Filter members: username, name or e-mail" aria-label="Filter members"></p>
+{% if is_admin %}<div class="info"><strong>Servers:</strong> to start, stop or open someone's server (their JupyterLab environment), use the <a href="/hub/admin">hub's admin page</a>.</div>{% else %}<p class="muted">To stop or restart someone's server, ask a CADET-Hub administrator.</p>{% end %}
 {% if not groups %}<p class="bad">You do not manage any group. Ask a CADET-Hub administrator.</p>{% end %}
 {% for g, members in groups %}
 <h2><code>{{ g }}</code> <span class="muted">({{ len(members) }})</span></h2>
 {% if members %}<div class="scroll"><table>
 <tr><th>Username</th><th>Name</th><th>E-mail</th><th>Status</th><th>Last active on the hub</th><th></th></tr>
-{% for m in members %}<tr>
+{% for m in members %}<tr data-row>
 <td><code>{{ m["username"] }}</code></td><td>{{ m.get("firstName", "") }} {{ m.get("lastName", "") }}</td><td>{{ m.get("email", "") }}</td>
 <td class="{{ m['status_cls'] }}">{{ m["status"] }}</td><td>{{ m["last_activity"] }}</td>
 <td><form class="inline" method="post" action="{{ prefix }}group/remove">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ g }}"><input type="hidden" name="username" value="{{ m['username'] }}"><button class="small plain" type="submit">Remove from group</button></form></td>
@@ -79,12 +93,15 @@ input[type=search] { color: var(--fg); background: var(--bg); border: 1px solid 
 {% end %}""",
     "people.html": """{% extends "base.html" %}{% block main %}
 <h1>All accounts</h1>
-<form method="get" action="{{ prefix }}people"><input type="search" name="q" value="{{ q }}" placeholder="Filter: username, name or e-mail"> <button class="small" type="submit">Filter</button>{% if q %} <a href="{{ prefix }}people">Show all</a>{% end %}</form>
+<p><input type="search" data-filter placeholder="Filter: username, name, e-mail or group" aria-label="Filter accounts"></p>
+{% if truncated or q %}<form method="get" action="{{ prefix }}people"><input type="search" name="q" value="{{ q }}" placeholder="Search all accounts in Keycloak"> <button class="small" type="submit">Search</button>{% if q %} <a href="{{ prefix }}people">Show all</a>{% end %}</form>{% end %}
+{% if is_admin %}<div class="info"><strong>Servers:</strong> to start, stop or open someone's server (their JupyterLab environment), use the <a href="/hub/admin">hub's admin page</a>.</div>{% else %}<p class="muted">To stop or restart someone's server, ask a CADET-Hub administrator.</p>{% end %}
+
 {% if not people %}<p class="muted">{{ "No accounts match." if q else "No accounts yet." }}</p>{% else %}
-<p class="muted">{{ len(people) }} account{{ "s" if len(people) != 1 else "" }}{% if truncated %} (only the first ones; use the filter){% end %}.</p>
+<p class="muted">{{ len(people) }} account{{ "s" if len(people) != 1 else "" }}{% if truncated %} (only the first ones; use the search above to find others){% end %}.</p>
 <div class="scroll"><table>
 <tr><th>Username</th><th>Name</th><th>E-mail</th><th>Groups</th><th>Status</th><th>Last active on the hub</th><th></th></tr>
-{% for p in people %}<tr>
+{% for p in people %}<tr data-row>
 <td><code>{{ p["username"] }}</code></td><td>{{ p.get("firstName", "") }} {{ p.get("lastName", "") }}</td><td>{{ p.get("email", "") }}</td>
 <td>{{ ", ".join(p["groups"]) }}</td><td class="{{ p['status_cls'] }}">{{ p["status"] }}</td><td>{{ p["last_activity"] }}</td>
 <td>{% if p["protected"] %}<span class="muted">{{ p["protected"] }}</span>{% else %}
