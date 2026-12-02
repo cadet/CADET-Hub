@@ -129,6 +129,17 @@ cadetHub:
       groups: [admin, cadet, ibg-1]
       cpu: {guarantee: 2, limit: 16}
       memory: {guarantee: 8G, limit: 64G}
+      # At most this many servers of this size at the same time, per group (starting or running).
+      # A user in several of the groups counts against the first one listed here that has room.
+      # A group in `groups` but not listed here has no limit. Over the limit, the start is refused
+      # with a message naming who uses them; the start page shows how many are free.
+      maxPerGroup: {cadet: 3, ibg-1: 2, admin: 2}
+      # Stop the server after this many minutes without activity (no kernel computing, no terminal
+      # input), instead of the hub-wide ~11 h (jupyterhub.cull.timeout). Kernels that are computing
+      # are never stopped.
+      idleMinutes: 240
+      # Seconds to wait for room on a node before the start fails (KubeSpawner default 300).
+      startTimeout: 1800
       # Run on high-RAM nodes only (label the nodes with `kubectl label node <node> cadet-hub/highmem=true`):
       # nodeSelector: {cadet-hub/highmem: "true"}
       # tolerations:

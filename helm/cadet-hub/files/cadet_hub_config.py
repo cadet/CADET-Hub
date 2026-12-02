@@ -247,7 +247,129 @@ def cadet_profile_from_values(profile):
         node_selector=profile.get("nodeSelector"),
         tolerations=profile.get("tolerations"),
         image=profile.get("image"),
+        start_timeout=profile.get("startTimeout"),
     )
+
+
+## Quotas for large sizes and idle stop per size
+#
+# Each server pod gets the labels cadet-hub/size (profile slug) and cadet-hub/quota-group (the
+# group it counts against, or "none"). The quota counts pods with these labels that are starting or
+# running, from KubeSpawner's pod list (no extra Kubernetes calls).
+
+cadet_profile_values = {p["slug"]: p for p in cadet_settings.get("profiles") or []}
+
+
+class CadetSizeFull(Exception):
+    """Refuses a server start; JupyterHub shows jupyterhub_message on the start page."""
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.jupyterhub_message = message
+
+
+def cadet_size_users(spawner, slug):
+    """{quota group: [usernames]} of servers of size `slug` that are starting or running, except
+    this server's own pod."""
+    own = f"{spawner.namespace}/{spawner.pod_name}"
+    users = {}
+    for key, pod in list(spawner.pod_reflector.pods.items()):
+        metadata = pod.get("metadata") or {}
+        labels = metadata.get("labels") or {}
+        if key == own or "deletionTimestamp" in metadata or labels.get("cadet-hub/size") != slug:
+            continue
+        if (pod.get("status") or {}).get("phase") in ("Succeeded", "Failed"):
+            continue
+        name = (metadata.get("annotations") or {}).get("hub.jupyter.org/username", "?")
+        users.setdefault(labels.get("cadet-hub/quota-group", "none"), []).append(name)
+    return users
+
+
+def cadet_quota_groups(spawner, profile):
+    """The user's groups that give them this size, in the order of maxPerGroup."""
+    groups = {group.name for group in spawner.user.groups}
+    if profile.get("groups"):
+        groups &= set(profile["groups"])
+    limits = profile.get("maxPerGroup") or {}
+    return [g for g in limits if g in groups] + sorted(groups - limits.keys())
+
+
+def cadet_quota_choice(spawner, profile, users):
+    """(group, used, limit) the server counts against: the first of the user's groups that still
+    has room. group None: a group without limit gives the size. limit 0 when all are full."""
+    limits = profile.get("maxPerGroup") or {}
+    best = None
+    for group in cadet_quota_groups(spawner, profile):
+        if group not in limits:
+            return None, 0, None
+        used = len(users.get(group, []))
+        if used < limits[group]:
+            return group, used, limits[group]
+        best = best or (group, used, 0)
+    return best or (None, 0, None)
+
+
+def cadet_size_hint(spawner, profile):
+    """Text added to the size's description on the start page: room left, idle stop."""
+    parts = []
+    if profile.get("maxPerGroup"):
+        group, used, limit = cadet_quota_choice(
+            spawner, profile, cadet_size_users(spawner, profile["slug"])
+        )
+        if group and limit:
+            parts.append(f"{group}: {limit - used} of {limit} free")
+        elif group:
+            parts.append(f"{group}: all {profile['maxPerGroup'][group]} in use, try later")
+    if profile.get("idleMinutes"):
+        hours = profile["idleMinutes"] / 60
+        parts.append(f"stops after {hours:g} h without activity")
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
+def cadet_apply_size(spawner):
+    """Check the quota of the chosen size, label the pod, set the idle stop. In pre_spawn_hook."""
+    profiles = cadet_profile_list(spawner)
+    if not profiles:
+        return
+    slug = (spawner.user_options or {}).get("profile") or next(
+        (p["slug"] for p in profiles if p["default"]), profiles[0]["slug"]
+    )
+    profile = cadet_profile_values.get(slug)
+    if not profile:
+        return  # workshop server
+    group = None
+    if profile.get("maxPerGroup"):
+        users = cadet_size_users(spawner, slug)
+        group, used, limit = cadet_quota_choice(spawner, profile, users)
+        if group and not limit:
+            names = ", ".join(sorted(users.get(group, [])))
+            raise CadetSizeFull(
+                f"All {profile['maxPerGroup'][group]} servers of size "
+                f"\"{profile.get('displayName', slug)}\" for group {group} are in use ({names}). "
+                "Choose a smaller size, or try again later."
+            )
+        spawner.log.info(f"{spawner.user.name}: size {slug}, group {group} ({used + 1}/{limit})")
+    spawner.extra_labels = {
+        **spawner.extra_labels,
+        "cadet-hub/size": slug,
+        "cadet-hub/quota-group": group or "none",
+    }
+    idle = profile.get("idleMinutes")
+    if idle:
+        # Inside the server: kernels not running code for `idle` minutes are stopped (also with
+        # the browser open), so are idle terminals; 10 minutes after the last one, the server stops
+        # itself. A kernel that is computing is never stopped. The hub-wide culler (cull.timeout)
+        # still applies to all sizes.
+        seconds = int(idle * 60)
+        spawner.args = [
+            *spawner.args,
+            f"--MappingKernelManager.cull_idle_timeout={seconds}",
+            "--MappingKernelManager.cull_interval=300",
+            "--MappingKernelManager.cull_connected=True",
+            f"--TerminalManager.cull_inactive_timeout={seconds}",
+            "--TerminalManager.cull_interval=300",
+            "--ServerApp.shutdown_no_activity_timeout=600",
+        ]
 
 
 def cadet_profile_list(spawner):
@@ -278,7 +400,16 @@ def cadet_profile_list(spawner):
     ]
 
 
-c.KubeSpawner.profile_list = cadet_profile_list
+def cadet_profile_list_with_hints(spawner):
+    """The start page's list: as cadet_profile_list, with room left and idle stop in the text."""
+    profiles = cadet_profile_list(spawner)
+    for p in profiles:
+        if p["slug"] in cadet_profile_values:
+            p["description"] += cadet_size_hint(spawner, cadet_profile_values[p["slug"]])
+    return profiles
+
+
+c.KubeSpawner.profile_list = cadet_profile_list_with_hints
 
 # Deleting a user in the hub (admin panel or API) keeps their home folder (KubeSpawner deletes it
 # by default). Delete it deliberately with `kubectl -n cadet-hub get pvc`, then `kubectl -n cadet-hub delete pvc <NAME>` (names: `claim-` plus the username with `-` for dots, often with a short code) if needed.
@@ -330,6 +461,7 @@ def cadet_apply_workshop(spawner, group_name, workshop):
 
 
 def cadet_pre_spawn_hook(spawner):
+    cadet_apply_size(spawner)
     group_names = {group.name for group in spawner.user.groups}
     if "collaborative" in group_names:
         spawner.log.info(f"Enabling RTC for user {spawner.user.name}")

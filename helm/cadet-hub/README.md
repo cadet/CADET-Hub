@@ -295,6 +295,15 @@ After changing `cadetHub` values, run `helm upgrade` and restart the hub: `kubec
 
 - `guarantee` is reserved on the node.
 - `limit` is the most the server may use when the node has room.
+- `maxPerGroup` (optional), e.g. `{cadet: 3, ibg-1: 2}`: at most this many servers of this size per group at the same time, starting or running. A user in several groups counts against the first listed group with room; a group in `groups` but not in `maxPerGroup` has no limit. When all are in use, the start is refused with a message naming who uses them; the start page shows how many are free.
+- `idleMinutes` (optional): the server stops itself after this many minutes without activity, instead of after the hub-wide `jupyterhub.cull.timeout`. Inside the server, kernels that haven't run code for that long are stopped (also with the browser open), and so are idle terminals; ten minutes later the server exits. A kernel that is computing is never stopped.
+- `startTimeout` (optional): seconds a start may wait for room on a node (default 300). Until then the start page shows Kubernetes' message, e.g. `Insufficient cpu`.
+
+Which pod has which size: the labels `cadet-hub/size` and `cadet-hub/quota-group`:
+
+```bash
+kubectl -n cadet-hub get pods -l cadet-hub/size -L cadet-hub/size,cadet-hub/quota-group,hub.jupyter.org/username
+```
 
 To keep large servers on dedicated machines, label and taint those nodes and set `nodeSelector` and `tolerations` in the profile:
 
