@@ -198,6 +198,12 @@ COPY --chmod=0755 workshop-update /usr/local/bin/workshop-update
 # Without --chmod, which would also apply to the created folder and make the files unreadable
 COPY jp_app_launcher_workshop.yml cadet-icon.svg /opt/workshop-launcher/
 
+# No questions about Jupyter's own news and update checks: users would confuse them with CADET-Hub
+# messages (and we update the image ourselves). Defaults; users can still change them.
+RUN mkdir -p "${CONDA_DIR}/share/jupyter/lab/settings" && \
+    printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' \
+    > "${CONDA_DIR}/share/jupyter/lab/settings/overrides.json"
+
 # Maintenance notifications (built in the first stage). Near the end so changing it does not
 # rebuild the kernels.
 COPY --from=cadet-labextension /tmp/cadet-maintenance-notice/labextension ${CONDA_DIR}/share/jupyter/labextensions/cadet-maintenance-notice
