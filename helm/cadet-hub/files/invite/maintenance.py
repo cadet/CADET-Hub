@@ -162,7 +162,7 @@ TEMPLATES = {
 <title>Maintenance · CADET-Hub</title>
 <style>{% raw style %}
 .info { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; }
-.planned { border: 2px solid var(--warn); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; }
+.planned { border: 2px solid var(--warn); border-radius: 6px; padding: .6rem .9rem; margin: 1rem 0; background: color-mix(in srgb, var(--warn) 10%, var(--bg)); }
 fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 1rem 0; } legend { font-weight: 600; }
 label.opt { display: block; margin: .3rem 0; } button.danger { background: var(--bad); } button.plain { background: transparent; color: var(--accent); border: 1px solid var(--line); }
 </style></head><body>
@@ -171,7 +171,7 @@ label.opt { display: block; margin: .3rem 0; } button.danger { background: var(-
 {% if message %}<p class="{{ message_cls }}">{{ message }}</p>{% end %}
 {% if plan %}<div class="planned"><strong>Planned:</strong> {{ plan["label"] }} at <time data-epoch="{{ plan['at'] }}"></time> (<span data-countdown="{{ plan['at'] }}"></span>), by {{ plan["by"] }}.<br>
 Message: <em>{{ plan["message"] }}</em>
-<form method="post" action="{{ prefix }}cancel">{% raw xsrf_form_html() %}<p><button class="plain" type="submit">Cancel</button></p></form></div>
+<form method="post" action="{{ prefix }}cancel">{% raw xsrf_form_html() %}<p><button class="danger" type="submit">Stop the planned restart</button></p></form></div>
 {% end %}
 <h1>{{ "Change the plan" if plan else "Plan a restart" }}</h1>
 <form method="post" action="{{ prefix }}plan" id="plan">{% raw xsrf_form_html() %}
@@ -305,7 +305,7 @@ class CancelHandler(MaintenanceHandler):
         if State.plan:
             _record(f"Cancelled by {self.current_user['name']}: {State.plan['label'].lower()}")
         State.plan, State.timer = None, None
-        await self.show("Cancelled.")
+        await self.show("The planned restart was stopped; nothing will be restarted.")
 
 
 class StatusHandler(web.RequestHandler):
