@@ -223,7 +223,7 @@ At `<publicUrl>/services/maintenance/`, in the hub under *Services → Maintenan
 | **Stop all servers** | unsaved work is lost; at the next start servers use the current image | new JupyterLab image, freeing resources |
 | **Both** | servers first, then the hub | |
 
-- **When:** now, in 5–120 minutes, or at a time. Until then, **every hub page shows a banner with a countdown** and the message (a standard text per action, or your own). Admins can cancel a planned restart; a log shows who did what.
+- **When:** in N minutes (a number field, 0 = now, up to 7 days), or at a time. Until then, **every hub page shows a banner with a countdown** and the message (a standard text per action, or your own). Admins can cancel a planned restart; a log shows who did what.
 - **Not visible inside JupyterLab yet:** people who only work in JupyterLab don't see the banner. A JupyterLab notification is planned.
 - **Planned restarts are kept in the page's memory.** If its pod restarts, they're dropped.
 - **Rights:** the page's pod has exactly one Kubernetes right, patching the Deployment `hub` (Role `cadet-hub-maintenance`). On the hub's API, it may list and stop servers.
