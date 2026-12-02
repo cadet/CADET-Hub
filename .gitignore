@@ -4,3 +4,5 @@ jupyterhub_data/jupyterhub-proxy.pid
 jupyterhub_data/jupyterhub_cookie_secret
 backup
 helm/*/charts/
+__pycache__/
+*.pyc
