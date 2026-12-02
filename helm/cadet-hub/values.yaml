@@ -106,6 +106,12 @@ cadetHub:
     # The hub image (JupyterHub's service library); keep in step with the jupyterhub chart version
     image: quay.io/jupyterhub/k8s-hub:4.2.0
 
+  # Maintenance page at <publicUrl>/services/maintenance/ (needs userManagement.enabled), for
+  # admins: restart the hub and/or stop all servers, now or at a planned time, with a banner and
+  # countdown on the hub pages until then.
+  maintenance:
+    enabled: true
+
   # Server sizes. Users choose one when starting their server; each user only sees the profiles
   # of their groups (`groups: []` = everybody). Workshop participants get no choice: their server
   # uses the limits of the workshop entry. Values not set here fall back to `jupyterhub.singleuser`.
@@ -154,6 +160,13 @@ jupyterhub:
           secretKeyRef:
             name: cadet-hub-keycloak
             key: users-api-token
+            optional: true
+      # API token of the maintenance page (templates/maintenance.yaml)
+      CADET_HUB_MAINTENANCE_API_TOKEN:
+        valueFrom:
+          secretKeyRef:
+            name: cadet-hub-keycloak
+            key: maintenance-api-token
             optional: true
     config:
       JupyterHub:

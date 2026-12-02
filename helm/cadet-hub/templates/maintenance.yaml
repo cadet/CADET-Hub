@@ -1,0 +1,130 @@
+{{- if and .Values.cadetHub.keycloak.enabled .Values.cadetHub.userManagement.enabled .Values.cadetHub.maintenance.enabled }}
+{{- $um := .Values.cadetHub.userManagement }}
+# Maintenance page (files/invite/maintenance.py): a JupyterHub service at
+# <publicUrl>/services/maintenance/, for admins. Restarts the hub and/or stops all servers at a
+# planned time, with a banner on the hub pages until then. Uses the files and config.json of the
+# user management ConfigMap (templates/user-management.yaml).
+#
+# The only Kubernetes right: patch the Deployment `hub` (like `kubectl rollout restart`).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cadet-hub-maintenance
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cadet-hub-maintenance
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["hub"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cadet-hub-maintenance
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cadet-hub-maintenance
+subjects:
+  - kind: ServiceAccount
+    name: cadet-hub-maintenance
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadet-hub-maintenance
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cadet-hub-maintenance
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cadet-hub-maintenance
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cadet-hub-maintenance
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cadet-hub.labels" (dict "root" $ "component" "maintenance") | nindent 8 }}
+        # Allowed by the hub's network policy to call the hub API
+        hub.jupyter.org/network-access-hub: "true"
+      annotations:
+        checksum/app: {{ printf "%s%s" (.Files.Get "files/invite/app.py") (.Files.Get "files/invite/maintenance.py") | sha256sum }}
+    spec:
+      serviceAccountName: cadet-hub-maintenance
+      securityContext:
+        runAsNonRoot: true
+        # The hub image's user is named (jovyan), not numbered (see templates/user-management.yaml)
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: maintenance
+          image: {{ $um.image }}
+          command: ["python3", "/srv/cadet-users/maintenance.py"]
+          env:
+            - name: CADET_INVITE_CONFIG
+              value: /srv/cadet-users/config.json
+            - name: JUPYTERHUB_SERVICE_NAME
+              value: maintenance
+            - name: JUPYTERHUB_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: maintenance-api-token
+            - name: JUPYTERHUB_API_URL
+              value: http://hub:8081/hub/api
+            - name: JUPYTERHUB_BASE_URL
+              value: /
+            - name: JUPYTERHUB_SERVICE_PREFIX
+              value: /services/maintenance/
+            - name: JUPYTERHUB_CLIENT_ID
+              value: service-maintenance
+            - name: JUPYTERHUB_OAUTH_CALLBACK_URL
+              value: /services/maintenance/oauth_callback
+            - name: JUPYTERHUB_OAUTH_ACCESS_SCOPES
+              value: '["access:services!service=maintenance"]'
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - name: app
+              mountPath: /srv/cadet-users
+              readOnly: true
+      volumes:
+        - name: app
+          configMap:
+            name: cadet-hub-users
+{{- end }}

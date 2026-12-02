@@ -1,8 +1,42 @@
-{#- Hub page template: the default one, with readable service names in the Services menu
-    (invite -> Invite, user-management -> User management). -#}
+{#- Hub page template: the default one, with
+    - readable service names in the Services menu (invite -> Invite, user-management -> User management)
+    - a banner with countdown when the maintenance page (files/invite/maintenance.py) has planned
+      a restart; it reads cadet_maintenance_status_url (set in cadet_hub_config.py) -#}
 {% extends "templates/page.html" %}
 {% block service scoped %}
 <li>
   <a class="dropdown-item" href="{{ service.href }}">{{ service.name | replace("-", " ") | capitalize }}</a>
 </li>
 {% endblock service %}
+{% block announcement %}
+{{ super() }}
+{% if cadet_maintenance_status_url %}
+<div id="cadet-maintenance" class="container text-center alert alert-warning" role="alert" hidden></div>
+<script>
+(function () {
+  var box = document.getElementById("cadet-maintenance");
+  fetch("{{ cadet_maintenance_status_url }}", { credentials: "same-origin", cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (status) {
+      if (!status || !status.plan) return;
+      var plan = status.plan;
+      var when = document.createElement("strong");
+      var text = document.createElement("span");
+      text.textContent = " " + plan.message;
+      box.appendChild(when);
+      box.appendChild(text);
+      function tick() {
+        var s = Math.round(plan.at - Date.now() / 1000);
+        var at = new Date(plan.at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        when.textContent = plan.label + (s > 90 ? " in " + Math.round(s / 60) + " min (at " + at + "):"
+          : s > 0 ? " in " + s + " s:" : " now:");
+      }
+      tick();
+      setInterval(tick, 1000);
+      box.hidden = false;
+    })
+    .catch(function () {});
+})();
+</script>
+{% endif %}
+{% endblock announcement %}

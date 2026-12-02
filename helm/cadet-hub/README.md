@@ -59,9 +59,9 @@ What needs a restart after `helm upgrade`:
 
 | Changed | Restart |
 |---|---|
-| `cadetHub` values, `files/cadet_hub_config.py`, `files/page.html`, `files/admin.html` (ConfigMap `cadet-hub-config`) | `kubectl -n cadet-hub rollout restart deployment/hub`: the hub doesn't notice ConfigMap changes |
+| `cadetHub` values, `files/cadet_hub_config.py`, `files/page.html`, `files/admin.html` (ConfigMap `cadet-hub-config`) | `kubectl -n cadet-hub rollout restart deployment/hub`, or *Services → Maintenance → Restart the hub*: the hub doesn't notice ConfigMap changes |
 | `jupyterhub.*` values | nothing: the jupyterhub chart restarts the hub where needed |
-| User management (`files/invite/`, `cadetHub.userManagement`) | nothing: its pod restarts automatically |
+| User management and maintenance (`files/invite/`, `cadetHub.userManagement`, `cadetHub.maintenance`) | nothing: their pods restart automatically |
 | A Secret changed by hand (e.g. `invite-client-secret`) | the pod that uses it, e.g. `kubectl -n cadet-hub rollout restart deployment/cadet-hub-users` |
 | Keycloak realm settings in the values (groups, clients, SMTP) | no effect on an existing realm: they're only imported at the first installation. Change them in the admin console |
 
@@ -212,6 +212,21 @@ On an existing installation, set it in the admin console under *Realm settings �
    kubectl -n cadet-hub rollout restart deployment/cadet-hub-users
    ```
 4. *Clients → jupyterhub → Valid redirect URIs*: add `<publicUrl>/hub/`. This is the "Back to CADET-Hub" link after setting the password.
+
+### Maintenance page
+
+At `<publicUrl>/services/maintenance/`, in the hub under *Services → Maintenance*, for the Keycloak group `admin` only (`cadetHub.maintenance.enabled`, needs user management).
+
+| Action | Effect on users | Typical reason |
+|---|---|---|
+| **Restart the hub** | running JupyterLab sessions keep running; only the hub pages are unavailable for about a minute | configuration change (instead of `kubectl rollout restart deployment/hub`) |
+| **Stop all servers** | unsaved work is lost; at the next start servers use the current image | new JupyterLab image, freeing resources |
+| **Both** | servers first, then the hub | |
+
+- **When:** now, in 5–120 minutes, or at a time. Until then, **every hub page shows a banner with a countdown** and the message (a standard text per action, or your own). Admins can cancel a planned restart; a log shows who did what.
+- **Not visible inside JupyterLab yet:** people who only work in JupyterLab don't see the banner. A JupyterLab notification is planned.
+- **Planned restarts are kept in the page's memory.** If its pod restarts, they're dropped.
+- **Rights:** the page's pod has exactly one Kubernetes right, patching the Deployment `hub` (Role `cadet-hub-maintenance`). On the hub's API, it may list and stop servers.
 
 ### Backup of the Keycloak database
 

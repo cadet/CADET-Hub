@@ -121,6 +121,36 @@ if cadet_keycloak.get("enabled"):
                 }
             )
 
+    # Maintenance page (files/invite/maintenance.py, templates/maintenance.yaml), admins only
+    _cadet_maintenance = cadet_users.get("enabled") and (
+        cadet_settings.get("maintenance") or {}
+    ).get("enabled")
+    if _cadet_maintenance:
+        c.JupyterHub.services.append(
+            {
+                "name": "maintenance",
+                "url": "http://cadet-hub-maintenance:8000",
+                "api_token": _cadet_os.environ["CADET_HUB_MAINTENANCE_API_TOKEN"],
+                "oauth_no_confirm": True,
+            }
+        )
+        # Reads the admin's groups, lists running servers and stops them
+        c.JupyterHub.load_roles.append(
+            {
+                "name": "cadet-hub-maintenance-service",
+                "scopes": ["list:users", "read:users", "read:servers", "admin:servers"],
+                "services": ["maintenance"],
+            }
+        )
+        c.JupyterHub.load_roles.append(
+            {
+                "name": "cadet-hub-maintenance-access",
+                "description": "Admins: the maintenance page",
+                "scopes": ["access:services!service=maintenance"],
+                "groups": ["admin"],
+            }
+        )
+
     # Notice on the hub's admin page (files/admin.html): accounts and groups are managed elsewhere
     _cadet_users_url = "/services/user-management/" if cadet_users.get("enabled") else ""
     c.JupyterHub.template_vars.update(
@@ -129,6 +159,10 @@ if cadet_keycloak.get("enabled"):
             "cadet_users_url": _cadet_users_url,
             "cadet_invite_url": f"{_cadet_users_url}invite" if _cadet_users_url else "",
             "cadet_keycloak_url": f"{_cadet_base}/auth/admin/{_cadet_realm}/console/",
+            # Banner with countdown on every hub page (files/page.html)
+            "cadet_maintenance_status_url": "/services/maintenance/status.json"
+            if _cadet_maintenance
+            else "",
         }
     )
 
