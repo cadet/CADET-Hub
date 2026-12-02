@@ -176,19 +176,23 @@ Message: <em>{{ plan["message"] }}</em>
 <h1>{{ "Change the plan" if plan else "Plan a restart" }}</h1>
 <form method="post" action="{{ prefix }}plan" id="plan">{% raw xsrf_form_html() %}
 <fieldset><legend>What</legend>
-<label class="opt"><input type="radio" name="what" value="hub" checked> <strong>Restart the hub</strong>: running JupyterLab sessions keep running; only the hub pages are unavailable for about a minute (e.g. after a configuration change)</label>
-<label class="opt"><input type="radio" name="what" value="servers"> <strong>Stop all servers</strong>: unsaved work is lost; at the next start servers use the current image (e.g. after a new JupyterLab image)</label>
-<label class="opt"><input type="radio" name="what" value="both"> <strong>Both</strong>: stop all servers, then restart the hub</label>
+<label class="opt"><input type="radio" name="what" value="hub" checked> <strong>Restart the hub</strong></label>
+<label class="opt"><input type="radio" name="what" value="servers"> <strong>Stop all servers</strong></label>
+<label class="opt"><input type="radio" name="what" value="both"> <strong>Both</strong></label>
 </fieldset>
+<div class="info"><strong>Restart the hub:</strong> notebooks keep running; hub pages are unavailable for about a minute; e.g. after a configuration change.<br>
+<strong>Stop all servers:</strong> unsaved work is lost; servers start with the current image next time; e.g. after a new JupyterLab image.<br>
+<strong>Both:</strong> first all servers are stopped, then the hub restarts.</div>
 <fieldset><legend>When</legend>
 <label class="opt">In <input type="number" name="minutes" value="15" min="0" max="10080" step="1" style="width:6rem" required> minutes <span class="muted">(0 = now)</span></label>
 <label class="opt">or at <input type="datetime-local" id="at_local"> <span class="muted">(your local time; overrides the minutes)</span></label>
 <input type="hidden" name="at_epoch" id="at_epoch">
 </fieldset>
 <fieldset><legend>Message for users</legend>
-<textarea name="text" id="text" style="min-height:4rem" placeholder="Leave empty for the standard text for the chosen action"></textarea>
-<p class="muted">Shown on every hub page with a countdown until it happens. Users working only in JupyterLab do not see it there (planned).</p>
+<textarea name="text" id="text" style="min-height:5rem">{{ defaults["hub"] }}</textarea>
+<p><button class="small plain" type="button" id="reset-text">Standard text</button> <span class="muted">Pre-filled with the standard text for the chosen action; change it as you like.</span></p>
 </fieldset>
+<div class="info">The message is shown on every hub page with a countdown until it happens. People working only in JupyterLab don't see it there yet.</div>
 <p><button type="submit">Plan</button></p>
 </form>
 <div class="info">For a restart <strong>now</strong>, choose "now": nothing is shown in advance. Planned restarts are kept in this page's memory; if its pod restarts, they are dropped.</div>
@@ -207,6 +211,17 @@ function tick() {
   });
 }
 tick(); setInterval(tick, 1000);
+var defaults = {% raw json_encode(defaults) %};
+var text = document.getElementById("text");
+var edited = false;
+text.addEventListener("input", function () { edited = true; });
+function chosen() { return document.querySelector("input[name=what]:checked").value; }
+document.querySelectorAll("input[name=what]").forEach(function (radio) {
+  radio.addEventListener("change", function () { if (!edited) text.value = defaults[chosen()]; });
+});
+document.getElementById("reset-text").addEventListener("click", function () {
+  text.value = defaults[chosen()]; edited = false;
+});
 document.getElementById("plan").addEventListener("submit", function () {
   var v = document.getElementById("at_local").value;
   document.getElementById("at_epoch").value = v ? String(new Date(v).getTime() / 1000) : "";
@@ -228,6 +243,7 @@ class MaintenanceHandler(CadetHandler):
             user=self.current_user["name"],
             style=STYLE,
             plan=State.plan,
+            defaults={key: text for key, (_, text) in ACTIONS.items()},
             entries=list(State.log),
             message=message,
             message_cls=message_cls,
@@ -263,11 +279,16 @@ class PlanHandler(MaintenanceHandler):
                 await self.show("Please enter between 0 and 10080 minutes (7 days).", "bad")
                 return
             at = _now() + 60 * minutes
+        text = self.get_body_argument("text", "").strip()
+        if not text or text in {t for _, t in ACTIONS.values()}:
+            # Empty, or the standard text of an action (possibly another one, e.g. without
+            # JavaScript the text does not follow the chosen action): the chosen action's text
+            text = default_text
         plan = {
             "what": what,
             "label": label,
             "at": at,
-            "message": self.get_body_argument("text", "").strip() or default_text,
+            "message": text,
             "by": self.current_user["name"],
         }
         schedule(self.settings, plan)
