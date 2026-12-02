@@ -30,8 +30,8 @@
   <text x="800" y="84" text-anchor="middle" class="s">no Keycloak</text>
 
   <rect class="ext" x="400" y="30" width="320" height="60" rx="8"/>
-  <text x="560" y="55" text-anchor="middle" class="t">Apache on ibt761</text>
-  <text x="560" y="74" text-anchor="middle" class="s">TLS (https), jupyter2.cadet-web.de</text>
+  <text x="560" y="55" text-anchor="middle" class="t">Apache on ibt761 · jupyter2.cadet-web.de</text>
+  <text x="560" y="74" text-anchor="middle" class="s">the only entrance: TLS, sorts requests by path</text>
 
   <path class="line" d="M220,60 L398,60" marker-end="url(#arrow)"/>
   <path class="line plan" d="M878,60 L722,60" marker-end="url(#arrow)"/>
@@ -83,8 +83,10 @@
 
   <path class="line" d="M480,90 L480,108 L140,108 L140,238" marker-end="url(#arrow)"/>
   <path class="line" d="M640,90 L640,116 L420,116 L420,238" marker-end="url(#arrow)"/>
-  <text x="148" y="163" class="s">hub pages, servers</text>
-  <text x="428" y="163" class="s">/auth</text>
+  <text x="148" y="150" class="s">everything else: /hub, /user</text>
+  <text x="148" y="164" class="s">(JupyterLab), /services (incl. jobs)</text>
+  <text x="428" y="150" class="s">/auth: browser</text>
+  <text x="428" y="164" class="s">login only</text>
 
   <!-- Level 1 -->
   <rect x="70" y="312" width="840" height="215" rx="8" fill="#eef7ee" stroke="#4a9a4a" stroke-width="1.2"/>
