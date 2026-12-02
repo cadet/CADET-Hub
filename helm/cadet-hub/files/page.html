@@ -1,7 +1,8 @@
-{#- Hub page template: the default one, with service names capitalized in the Services menu. -#}
+{#- Hub page template: the default one, with readable service names in the Services menu
+    (invite -> Invite, user-management -> User management). -#}
 {% extends "templates/page.html" %}
 {% block service scoped %}
 <li>
-  <a class="dropdown-item" href="{{ service.href }}">{{ service.name | capitalize }}</a>
+  <a class="dropdown-item" href="{{ service.href }}">{{ service.name | replace("-", " ") | capitalize }}</a>
 </li>
 {% endblock service %}

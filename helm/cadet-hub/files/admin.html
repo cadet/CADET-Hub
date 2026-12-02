@@ -1,0 +1,23 @@
+{#- Hub admin page: the default one, with a notice where accounts and groups are managed instead.
+    The hub refuses creating, deleting and editing users and groups here (role cadet-hub-admin,
+    groups from Keycloak); the notice points to the right pages. Variables: c.JupyterHub.template_vars
+    in cadet_hub_config.py. -#}
+{% extends "templates/admin.html" %}
+{% block main %}
+{% if cadet_admin_notice %}
+<div class="container mt-3">
+  <div class="alert alert-info" role="alert">
+    <strong>Accounts and groups are not managed here.</strong>
+    <em>Add Users</em>, <em>Delete User</em>, editing users and the group pages on this page
+    don't work: they are refused with an error. Use instead:
+    <ul class="mb-0">
+      {% if cadet_invite_url %}<li><a href="{{ cadet_invite_url }}">Invite</a>: new accounts, by e-mail</li>{% endif %}
+      {% if cadet_users_url %}<li><a href="{{ cadet_users_url }}">User management</a>: group members, lock or delete accounts</li>{% endif %}
+      <li><a href="{{ cadet_keycloak_url }}">Keycloak admin console</a> (institute network only): everything else, e.g. passwords, the admin groups</li>
+    </ul>
+    Starting, stopping and opening servers here works as usual.
+  </div>
+</div>
+{% endif %}
+{{ super() }}
+{% endblock main %}

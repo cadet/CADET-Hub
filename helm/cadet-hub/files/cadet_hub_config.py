@@ -9,7 +9,8 @@ Reads, from the same folder (templates/configmap.yaml):
 - cadet-hub.yaml: the chart's `cadetHub` values (profiles, groupMembersFromProjects, keycloak)
 - projects.yaml: groups, admins and workshops, as in jupyterhub_data/projects.yaml of the Docker
   Compose setup
-- page.html: the hub's page template, with capitalized names in the Services menu
+- page.html, admin.html: overrides of the hub's page templates (readable names in the Services
+  menu; on the admin page a notice where accounts and groups are managed)
 """
 
 import os as _cadet_os
@@ -109,15 +110,51 @@ if cadet_keycloak.get("enabled"):
             _cadet_inviters.add("admin")
         for _cadet_groups in (cadet_invite.get("inviters") or {}).values():
             _cadet_inviters.update(_cadet_groups or [])
+        _cadet_access = ["access:services!service=invite"]
+
+        # User management page (files/invite/users.py, templates/user-management.yaml)
+        if (cadet_settings.get("userManagement") or {}).get("enabled"):
+            c.JupyterHub.services.append(
+                {
+                    "name": "user-management",
+                    "url": "http://cadet-hub-users:8000",
+                    "api_token": _cadet_os.environ["CADET_HUB_USERS_API_TOKEN"],
+                    "oauth_no_confirm": True,
+                }
+            )
+            # Reads users (groups, last activity) and removes hub users when an account is locked
+            # or deleted; the page itself checks who may do what
+            c.JupyterHub.load_roles.append(
+                {
+                    "name": "cadet-hub-user-management-service",
+                    "scopes": ["list:users", "read:users", "admin:users"],
+                    "services": ["user-management"],
+                }
+            )
+            _cadet_access.append("access:services!service=user-management")
+
         if _cadet_inviters:
             c.JupyterHub.load_roles.append(
                 {
                     "name": "cadet-hub-inviter",
-                    "description": "May open the invitation page",
-                    "scopes": ["access:services!service=invite"],
+                    "description": "Group leaders and admins: invitation and user management pages",
+                    "scopes": _cadet_access,
                     "groups": sorted(_cadet_inviters),
                 }
             )
+
+    # Notice on the hub's admin page (files/admin.html): accounts and groups are managed elsewhere
+    c.JupyterHub.template_vars.update(
+        {
+            "cadet_admin_notice": True,
+            "cadet_invite_url": "/services/invite/" if cadet_invite.get("enabled") else "",
+            "cadet_users_url": "/services/user-management/"
+            if cadet_invite.get("enabled")
+            and (cadet_settings.get("userManagement") or {}).get("enabled")
+            else "",
+            "cadet_keycloak_url": f"{_cadet_base}/auth/admin/{_cadet_realm}/console/",
+        }
+    )
 
 # Members from projects.yaml only without Keycloak; with Keycloak, Keycloak's groups apply.
 cadet_members_from_projects = cadet_settings.get(

@@ -26,6 +26,8 @@ metadata:
 data:
   app.py: |
 {{ .Files.Get "files/invite/app.py" | indent 4 }}
+  users.py: |
+{{ .Files.Get "files/invite/users.py" | indent 4 }}
   config.json: |
     {{- toPrettyJson $config | nindent 4 }}
 ---

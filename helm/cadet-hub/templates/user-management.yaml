@@ -1,0 +1,113 @@
+{{- if and .Values.cadetHub.keycloak.enabled .Values.cadetHub.invite.enabled .Values.cadetHub.userManagement.enabled }}
+{{- $kc := .Values.cadetHub.keycloak }}
+{{- $inv := .Values.cadetHub.invite }}
+{{- $projects := include "cadet-hub.projects" . | fromYaml }}
+{{- $fullAdmin := $kc.fullAdminGroup | default "hub-superadmin" }}
+{{- $config := dict
+      "realm" ($kc.realm | default "cadet-hub")
+      "publicUrl" (trimSuffix "/" (toString $kc.publicUrl))
+      "keycloakUrl" "http://cadet-hub-keycloak:8080/auth"
+      "clientId" "cadet-hub-invite"
+      "adminGroup" "admin"
+      "adminsInviteEverywhere" $inv.adminsInviteEverywhere
+      "inviters" ($inv.inviters | default dict)
+      "projectGroups" (keys $projects | sortAlpha)
+      "protectedGroups" (list "admin" $fullAdmin)
+      "linkValidDays" (int $inv.linkValidDays) }}
+# User management page (files/invite/users.py), a JupyterHub service at
+# <publicUrl>/services/user-management/. Same files, configuration and Keycloak client as the
+# invitation page (templates/invite.yaml), own pod and own hub API token.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadet-hub-users
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "users") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cadet-hub-users
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cadet-hub-users
+  labels:
+    {{- include "cadet-hub.labels" (dict "root" $ "component" "users") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cadet-hub-users
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "cadet-hub.labels" (dict "root" $ "component" "users") | nindent 8 }}
+        # Allowed by the hub's network policy to call the hub API
+        hub.jupyter.org/network-access-hub: "true"
+      annotations:
+        checksum/app: {{ printf "%s%s%s" (.Files.Get "files/invite/app.py") (.Files.Get "files/invite/users.py") (toJson $config) | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # The hub image's user is named (jovyan), not numbered; Kubernetes needs the number to
+        # check runAsNonRoot (otherwise CreateContainerConfigError)
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: users
+          # The hub image: it has JupyterHub's service library and tornado
+          image: {{ $inv.image }}
+          command: ["python3", "/srv/cadet-invite/users.py"]
+          env:
+            - name: CADET_INVITE_CONFIG
+              value: /srv/cadet-invite/config.json
+            - name: CADET_INVITE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: invite-client-secret
+            - name: JUPYTERHUB_SERVICE_NAME
+              value: user-management
+            - name: JUPYTERHUB_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cadet-hub-keycloak
+                  key: users-api-token
+            - name: JUPYTERHUB_API_URL
+              value: http://hub:8081/hub/api
+            - name: JUPYTERHUB_BASE_URL
+              value: /
+            - name: JUPYTERHUB_SERVICE_PREFIX
+              value: /services/user-management/
+            - name: JUPYTERHUB_CLIENT_ID
+              value: service-user-management
+            - name: JUPYTERHUB_OAUTH_CALLBACK_URL
+              value: /services/user-management/oauth_callback
+            - name: JUPYTERHUB_OAUTH_ACCESS_SCOPES
+              value: '["access:services!service=user-management"]'
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - name: app
+              mountPath: /srv/cadet-invite
+              readOnly: true
+      volumes:
+        - name: app
+          configMap:
+            name: cadet-hub-invite
+{{- end }}

@@ -258,11 +258,7 @@ class Keycloak:
 
 ## Pages
 
-TEMPLATES = {
-    "base.html": """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invite people · CADET-Hub</title>
-<style>
+STYLE = """
 :root { --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --bg:#fff; --accent:#0b5cad; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; }
 @media (prefers-color-scheme: dark) { :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --bg:#0d1117; --accent:#4493f8; --ok:#3fb950; --warn:#d29922; --bad:#f85149; } }
 body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; }
@@ -276,8 +272,14 @@ button.small { padding: .2rem .6rem; font-size: 13px; }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .scroll { overflow-x: auto; } .muted { color: var(--muted); } .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 label.field { display: block; margin: 1rem 0 .3rem; font-weight: 600; } code { font-size: 13px; }
-</style></head><body>
-<header><strong>CADET-Hub</strong><a href="{{ prefix }}">Invite people</a><a href="{{ prefix }}pending">Pending invitations</a><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
+"""
+
+TEMPLATES = {
+    "base.html": """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invite people · CADET-Hub</title>
+<style>{% raw style %}</style></head><body>
+<header><strong>CADET-Hub</strong><a href="{{ prefix }}">Invite people</a><a href="{{ prefix }}pending">Pending invitations</a><a href="/services/user-management/">User management</a><a href="/hub/home">Back to the hub</a><span class="who">{{ user }}</span></header>
 <main>{% block main %}{% end %}</main></body></html>""",
     "form.html": """{% extends "base.html" %}{% block main %}
 <h1>Invite people</h1>
@@ -344,6 +346,7 @@ class InviteHandler(HubOAuthenticated, web.RequestHandler):
             user=self.current_user["name"],
             days=self.cfg["linkValidDays"],
             max_rows=MAX_ROWS,
+            style=STYLE,
             **kwargs,
         )
 
