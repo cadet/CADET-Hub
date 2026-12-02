@@ -5,7 +5,7 @@ A JupyterHub service (https://<hub>/services/maintenance/) in its own pod
 - what: restart the hub (running JupyterLab sessions keep running; only the hub pages are
   unavailable for a moment), stop all servers (unsaved work is lost; at the next start servers use
   the current image), or both (servers first, then the hub)
-- when: now, in N minutes, or at a time
+- when: in N minutes (0 = now, any number up to 7 days), or at a time
 - the message users see
 
 Until then, every hub page shows a banner with a countdown (files/page.html, which reads
@@ -181,7 +181,7 @@ Message: <em>{{ plan["message"] }}</em>
 <label class="opt"><input type="radio" name="what" value="both"> <strong>Both</strong>: stop all servers, then restart the hub</label>
 </fieldset>
 <fieldset><legend>When</legend>
-<label class="opt">In <select name="minutes">{% for m in (0, 5, 10, 15, 30, 60, 120) %}<option value="{{ m }}" {% if m == 15 %}selected{% end %}>{{ "now" if m == 0 else str(m) + " minutes" }}</option>{% end %}</select></label>
+<label class="opt">In <input type="number" name="minutes" value="15" min="0" max="10080" step="1" style="width:6rem" required> minutes <span class="muted">(0 = now)</span></label>
 <label class="opt">or at <input type="datetime-local" id="at_local"> <span class="muted">(your local time; overrides the minutes)</span></label>
 <input type="hidden" name="at_epoch" id="at_epoch">
 </fieldset>
@@ -254,7 +254,15 @@ class PlanHandler(MaintenanceHandler):
                 await self.show("That time is in the past; nothing was planned.", "bad")
                 return
         else:
-            at = _now() + 60 * max(0, int(self.get_body_argument("minutes", "15")))
+            try:
+                minutes = float(self.get_body_argument("minutes", "15").replace(",", "."))
+            except ValueError:
+                await self.show("Please enter the minutes as a number; nothing was planned.", "bad")
+                return
+            if not 0 <= minutes <= 7 * 24 * 60:
+                await self.show("Please enter between 0 and 10080 minutes (7 days).", "bad")
+                return
+            at = _now() + 60 * minutes
         plan = {
             "what": what,
             "label": label,
