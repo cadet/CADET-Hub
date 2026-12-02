@@ -109,11 +109,14 @@ def _date(timestamp):
 
 
 def _status(person):
+    """Invited = an open step from the invitation (verify e-mail, set password). Accounts created
+    by hand in Keycloak often have 'Email verified' off without any open step: they are active."""
     if not person.get("enabled", True):
         return "locked", "bad"
-    todo = person.get("requiredActions") or []
-    if not person.get("emailVerified") or "UPDATE_PASSWORD" in todo:
+    if set(person.get("requiredActions") or []) & {"VERIFY_EMAIL", "UPDATE_PASSWORD"}:
         return "invited, not yet accepted", "warn"
+    if not person.get("emailVerified"):
+        return "active (e-mail not verified)", "ok"
     return "active", "ok"
 
 

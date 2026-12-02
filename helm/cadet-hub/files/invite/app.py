@@ -509,9 +509,9 @@ class PendingHandler(InviteHandler):
             group_id = await self.keycloak.group_id(group)
             people = []
             for member in await self.keycloak.members(group_id) if group_id else []:
+                # Open steps from the invitation only; accounts created by hand may have
+                # 'Email verified' off without any open step and are not pending
                 todo = [a for a in member.get("requiredActions") or [] if a in ACTIONS]
-                if not member.get("emailVerified") and "VERIFY_EMAIL" not in todo:
-                    todo.insert(0, "VERIFY_EMAIL")
                 if todo:
                     created = time.strftime(
                         "%Y-%m-%d", time.localtime((member.get("createdTimestamp") or 0) / 1000)
