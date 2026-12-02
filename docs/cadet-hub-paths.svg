@@ -65,6 +65,12 @@
   <text x="850" y="264" text-anchor="middle" class="t">Keycloak</text>
   <text x="850" y="283" text-anchor="middle" class="s">login, + database pod</text>
 
+  <!-- Level 1 and level 2 (second picture: cadet-hub-levels.svg) -->
+  <rect x="380" y="358" width="190" height="100" rx="8" fill="#eef7ee" stroke="#4a9a4a" stroke-width="1.5"/>
+  <text x="475" y="452" text-anchor="middle" class="tag" fill="#2e7d32" font-size="11">LEVEL 1 · SERVERS</text>
+  <rect x="590" y="358" width="200" height="100" rx="8" fill="#f7f1fb" stroke="#8e44ad" stroke-width="1.5" class="plan"/>
+  <text x="690" y="452" text-anchor="middle" class="tag" fill="#6c3483" font-size="11">LEVEL 2 · JOBS (PLANNED)</text>
+
   <!-- proxy fans out -->
   <path class="web" d="M145,294 L145,330 M115,330 L475,330 M115,330 L115,367 M290,330 L290,367 M475,330 L475,367" />
   <path class="web" d="M115,360 L115,367" marker-end="url(#a-web)"/>
