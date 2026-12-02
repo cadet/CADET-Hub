@@ -76,24 +76,28 @@ document.querySelectorAll("input[data-filter]").forEach(function (input) {
 </script></body></html>""",
     "groups.html": """{% extends "base.html" %}{% block main %}
 <h1>Groups</h1>
-<p><input type="search" data-filter placeholder="Filter members: username, name or e-mail" aria-label="Filter members"></p>
 {% if is_admin %}<div class="info"><strong>Servers:</strong> to start, stop or open someone's server (their JupyterLab environment), use the <a href="/hub/admin">hub's admin page</a>.</div>{% else %}<p class="muted">To stop or restart someone's server, ask a CADET-Hub administrator.</p>{% end %}
-{% if not groups %}<p class="bad">You do not manage any group. Ask a CADET-Hub administrator.</p>{% end %}
-{% for g, members in groups %}
-<h2><code>{{ g }}</code> <span class="muted">({{ len(members) }})</span></h2>
-{% if members %}<div class="scroll"><table>
+{% if not groups %}<p class="bad">You do not manage any group. Ask a CADET-Hub administrator.</p>{% else %}
+{% if len(groups) > 1 %}<form method="get" action="{{ prefix }}groups" class="group-pick">
+<label class="field" for="pick">Group</label>
+<select id="pick" name="group" onchange="this.form.submit()">{% for g in groups %}<option{% if g == group %} selected{% end %}>{{ g }}</option>{% end %}</select>
+<noscript><button class="small" type="submit">Show</button></noscript>
+<span class="muted">{{ len(groups) }} groups you manage</span></form>{% end %}
+<h2><code>{{ group }}</code> <span class="muted">({{ len(members) }} member{{ "s" if len(members) != 1 else "" }})</span></h2>
+{% if members %}<p><input type="search" data-filter placeholder="Filter members: username, name or e-mail" aria-label="Filter members"></p>
+<div class="scroll"><table>
 <tr><th>Username</th><th>Name</th><th>E-mail</th><th>Status</th><th>Last active on the hub</th><th></th></tr>
 {% for m in members %}<tr data-row>
 <td><code>{{ m["username"] }}</code></td><td>{{ m.get("firstName", "") }} {{ m.get("lastName", "") }}</td><td>{{ m.get("email", "") }}</td>
 <td class="{{ m['status_cls'] }}">{{ m["status"] }}</td><td>{{ m["last_activity"] }}</td>
-<td><form class="inline" method="post" action="{{ prefix }}group/remove">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ g }}"><input type="hidden" name="username" value="{{ m['username'] }}"><button class="small plain" type="submit">Remove from group</button></form></td>
+<td><form class="inline" method="post" action="{{ prefix }}group/remove">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="username" value="{{ m['username'] }}"><button class="small plain" type="submit">Remove from group</button></form></td>
 </tr>{% end %}</table></div>{% else %}<p class="muted">No members.</p>{% end %}
-<form method="post" action="{{ prefix }}group/add">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ g }}">
-<label class="field" for="add-{{ g }}">Add people who already have an account (usernames or e-mail addresses, separated by commas or lines)</label>
-<textarea id="add-{{ g }}" name="people" style="min-height:3rem"></textarea>
-<p><button class="small" type="submit">Add to {{ g }}</button> <span class="muted">No account yet? Use <a href="{{ prefix }}invite">Invite</a>.</span></p></form>
-{% end %}
+<form method="post" action="{{ prefix }}group/add">{% raw xsrf_form_html() %}<input type="hidden" name="group" value="{{ group }}">
+<label class="field" for="add">Add people who already have an account to <code>{{ group }}</code> (usernames or e-mail addresses, separated by commas or lines)</label>
+<textarea id="add" name="people" style="min-height:3rem"></textarea>
+<p><button class="small" type="submit">Add to {{ group }}</button> <span class="muted">No account yet? Use <a href="{{ prefix }}invite">Invite</a>.</span></p></form>
 <p class="muted">Removing someone from a group takes effect at their next login (or when an admin stops their server). The account itself stays.</p>
+{% end %}
 {% end %}""",
     "people.html": """{% extends "base.html" %}{% block main %}
 <h1>Manage accounts</h1>
@@ -167,18 +171,24 @@ class UsersHandler(CadetHandler):
             offset = following["offset"]
         return {u["name"]: (u.get("last_activity") or "")[:16].replace("T", " ") for u in users}
 
-    async def groups_page(self, message="", message_cls="ok"):
+    async def groups_page(self, group=None, message="", message_cls="ok"):
+        """One group at a time (chosen in a dropdown); only its members are loaded."""
         _, managed = await self.rights()
-        activity = await self.last_activity()
-        groups = []
-        for group in managed:
+        managed = sorted(managed)
+        group = group if group in managed else (managed[0] if managed else None)
+        members = []
+        if group:
+            activity = await self.last_activity()
             group_id = await self.keycloak.group_id(group)
             members = await self.keycloak.members(group_id) if group_id else []
             for m in members:
                 m["status"], m["status_cls"] = _status(m)
                 m["last_activity"] = activity.get(m["username"], "") or "never"
-            groups.append((group, sorted(members, key=lambda m: m["username"])))
-        await self.page("groups.html", "groups", message, message_cls, groups=groups)
+        members.sort(key=lambda m: m["username"])
+        await self.page(
+            "groups.html", "groups", message, message_cls,
+            groups=managed, group=group, members=members,
+        )
 
     async def require_admin(self):
         is_admin, _ = await self.rights()
@@ -203,7 +213,7 @@ class UsersHandler(CadetHandler):
 class GroupsHandler(UsersHandler):
     @web.authenticated
     async def get(self):
-        await self.groups_page()
+        await self.groups_page(self.get_query_argument("group", None))
 
 
 class GroupAddHandler(UsersHandler):
@@ -229,7 +239,7 @@ class GroupAddHandler(UsersHandler):
         message = f"Added to {group}: {', '.join(added) or 'nobody'}."
         if missing:
             message += f" No account found for: {', '.join(missing)} (use the Invite tab)."
-        await self.groups_page(message, "warn" if missing else "ok")
+        await self.groups_page(group, message, "warn" if missing else "ok")
 
 
 class GroupRemoveHandler(UsersHandler):
@@ -240,7 +250,7 @@ class GroupRemoveHandler(UsersHandler):
         group_id = await self.keycloak.group_id(group)
         await self.keycloak.call("DELETE", f"/users/{person['id']}/groups/{group_id}")
         log.info(f"{self.current_user['name']} removed {person['username']} from {group}")
-        await self.groups_page(f"{person['username']} removed from {group}.")
+        await self.groups_page(group, f"{person['username']} removed from {group}.")
 
 
 class PeopleHandler(UsersHandler):

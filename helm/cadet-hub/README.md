@@ -160,7 +160,7 @@ With Keycloak, the chart adds a user management page at `<publicUrl>/services/us
 
 | Tab | What | Group leaders | Admins |
 |---|---|---|---|
-| **Groups** | Members of the groups one manages: status (active, invited, locked), last activity on the hub. Add people who already have an account (username or e-mail); remove people from a group | their groups | all project groups |
+| **Groups** | One group at a time, picked in a dropdown (only shown when one manages several): members with status (active, invited, locked), last activity on the hub. Add people who already have an account (username or e-mail); remove people from a group | their groups | all project groups |
 | **Invite** | Paste or upload a list of people (e-mail, name), choose a group, check the preview, send. Each person gets an e-mail from Keycloak to verify the address and set a password, and is then logged in to the hub. People who already have an account are only added to the group | ✓ | ✓ |
 | **Pending invitations** | Who hasn't finished their invitation yet, with *Send again* | ✓ | ✓ |
 | **Manage accounts** | Manage accounts (with a filter). Lock / unlock, delete (type the username to confirm) | | ✓ |

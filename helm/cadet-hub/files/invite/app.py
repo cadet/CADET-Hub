@@ -271,6 +271,7 @@ button.small { padding: .2rem .6rem; font-size: 13px; }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .scroll { overflow-x: auto; } .muted { color: var(--muted); } .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 label.field { display: block; margin: 1rem 0 .3rem; font-weight: 600; } code { font-size: 13px; }
+.group-pick { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; } .group-pick label.field { display: inline; margin: 0; } .group-pick select { min-width: 14rem; }
 """
 
 TEMPLATES = {
