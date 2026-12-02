@@ -8,6 +8,12 @@ CADET-Hub on Kubernetes. The chart wraps [Zero to JupyterHub](https://z2jh.jupyt
 
 > **Status: in development** (branch `feature/helm-chart`). The Docker Compose setup in the repository root is still the production setup. Login through Keycloak (OAuth 2.0), several nodes and a job queue for heavy jobs follow.
 
+## Overview
+
+![CADET-Hub on Kubernetes: the parts, the two levels of resource allocation (servers, jobs) and the terms pod, volume, node, namespace](../../docs/cadet-hub-overview.svg)
+
+Dashed parts are planned. The picture is [`docs/cadet-hub-overview.svg`](../../docs/cadet-hub-overview.svg); keep it up to date when the chart changes.
+
 ## Layout
 
 | Path | Content |
