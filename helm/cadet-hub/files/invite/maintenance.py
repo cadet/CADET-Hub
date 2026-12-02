@@ -190,7 +190,7 @@ Message: <em>{{ plan["message"] }}</em>
 </fieldset>
 <fieldset><legend>Message for users</legend>
 <textarea name="text" id="text" style="min-height:5rem">{{ defaults["hub"] }}</textarea>
-<p><button class="small plain" type="button" id="reset-text">Standard text</button> <span class="muted">Pre-filled with the standard text for the chosen action; change it as you like.</span></p>
+<p><button class="small plain" type="button" id="reset-text">Reset to standard text</button></p>
 </fieldset>
 <div class="info">The message is shown on every hub page with a countdown until it happens. People working only in JupyterLab don't see it there yet.</div>
 <p><button type="submit">Plan</button></p>
