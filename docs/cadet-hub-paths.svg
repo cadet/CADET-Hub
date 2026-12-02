@@ -36,7 +36,7 @@
   <text x="870" y="83" text-anchor="middle" class="s">cadet-hub-jobs client</text>
 
   <path class="web" d="M230,52 L377,52" marker-end="url(#a-web)"/>
-  <text x="304" y="44" text-anchor="middle" class="s" fill="#1f6fd1">using the hub</text>
+  <text x="304" y="44" text-anchor="middle" class="s" fill="#1f6fd1">user interface</text>
   <path class="login" d="M230,74 L377,74" marker-end="url(#a-login)"/>
   <text x="304" y="91" text-anchor="middle" class="s" fill="#e07b00">logging in</text>
   <path class="job" d="M770,62 L623,62" marker-end="url(#a-job)"/>
@@ -99,10 +99,10 @@
   <text x="690" y="423" text-anchor="middle" class="s">checks the token</text>
 
   <!-- Legend -->
-  <path class="web" d="M30,505 L65,505"/><text x="72" y="510" class="s">using the hub: its pages and JupyterLab</text>
-  <path class="login" d="M320,505 L355,505"/><text x="362" y="510" class="s">logging in (Keycloak)</text>
-  <path class="job" d="M520,505 L555,505"/><text x="562" y="510" class="s">jobs</text>
-  <rect x="620" y="494" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
-  <text x="664" y="510" class="s">dashed: planned</text>
+  <path class="web" d="M30,505 L65,505"/><text x="72" y="510" class="s">user interface: hub pages and JupyterLab</text>
+  <path class="login" d="M345,505 L380,505"/><text x="387" y="510" class="s">logging in (Keycloak)</text>
+  <path class="job" d="M545,505 L580,505"/><text x="587" y="510" class="s">jobs</text>
+  <rect x="645" y="494" width="36" height="20" rx="4" fill="none" stroke="#777" stroke-width="1.5" class="plan"/>
+  <text x="689" y="510" class="s">dashed: planned</text>
   <text x="970" y="510" text-anchor="end" class="s">As of 2026-12-02</text>
 </svg>
